@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Area, LatLng, MapTrain, PositionUpdate, TrainDetails } from '../api/trains';
 import { MAP_UPDATE_MS } from '../tracking/useMapTrains';
+import { followZoom } from './followZoom';
 import { loadGoogleMaps, mapId, mapsKey } from './googleMaps';
 import { MapTrainsLayer } from './mapTrainsLayer';
 import { SelectedTrainLayer } from './selectedTrainLayer';
 
 const INDIA = { south: 7.5, west: 68, north: 35.5, east: 97.5 };
 const NEARBY_ZOOM = 9;
-const FOLLOW_ZOOM = 11;
 
 interface Props {
   selected: string | null;
@@ -23,6 +23,7 @@ interface Props {
 
 export function TrainMap(props: Props) {
   const { selected, details, update, trains, userPosition, following, onFollowingChange, onAreaChange, onSelect } = props;
+  const clockRate = update?.clockRate ?? 1;
   const container = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<google.maps.Map | null>(null);
   const [failed, setFailed] = useState(false);
@@ -95,8 +96,8 @@ export function TrainMap(props: Props) {
 
   useEffect(() => {
     if (selectedLayer.current) selectedLayer.current.following = following;
-    if (map && following) map.setZoom(Math.max(map.getZoom() ?? 0, FOLLOW_ZOOM));
-  }, [map, details, following]);
+    if (map && following) map.setZoom(Math.max(map.getZoom() ?? 0, followZoom(clockRate)));
+  }, [map, details, following, clockRate]);
 
   useEffect(() => {
     if (!map || !userPosition) return;

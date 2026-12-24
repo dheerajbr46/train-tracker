@@ -8,6 +8,7 @@ import com.traintracker.domain.TrainListing;
 import com.traintracker.domain.TrainType;
 import com.traintracker.railradar.RailRadarApi.MapItem;
 import com.traintracker.tracking.DataSourceException;
+import com.traintracker.tracking.RefreshPolicy;
 import com.traintracker.tracking.TrainDataProvider;
 
 import java.time.Clock;
@@ -24,7 +25,7 @@ import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * Real train data from RailRadar, spending as few requests as possible: one for the list of trains, two
- * the first time a train is opened, then one per refresh while somebody is watching it. The map of all
+ * the first time a train is opened, then one per refresh while somebody is watching it, as {@link RefreshPolicy} decides. The map of all
  * trains is one request per refresh while somebody has it open.
  */
 public final class RailRadarTrainDataProvider implements TrainDataProvider {
@@ -37,7 +38,8 @@ public final class RailRadarTrainDataProvider implements TrainDataProvider {
     private static final Duration FIRST_LOAD_RETRY = Duration.ofSeconds(30);
 
     private final RailRadarApi api;
-    private final Duration refreshEvery;
+    private final Duration mapRefreshEvery;
+    private final RefreshPolicy refreshPolicy;
     private final Clock clock;
     private final Executor executor;
 
@@ -48,9 +50,11 @@ public final class RailRadarTrainDataProvider implements TrainDataProvider {
     private volatile Loaded<List<MapItem>> map;
     private volatile Instant mapRefreshAt;
 
-    public RailRadarTrainDataProvider(RailRadarApi api, Duration refreshEvery, Clock clock, Executor executor) {
+    public RailRadarTrainDataProvider(RailRadarApi api, Duration mapRefreshEvery, RefreshPolicy refreshPolicy,
+                                      Clock clock, Executor executor) {
         this.api = api;
-        this.refreshEvery = refreshEvery;
+        this.mapRefreshEvery = mapRefreshEvery;
+        this.refreshPolicy = refreshPolicy;
         this.clock = clock;
         this.executor = executor;
     }
@@ -106,7 +110,7 @@ public final class RailRadarTrainDataProvider implements TrainDataProvider {
         mapLock.lock();
         try {
             if (isMapDue()) {
-                mapRefreshAt = clock.instant().plus(refreshEvery);
+                mapRefreshAt = clock.instant().plus(mapRefreshEvery);
                 map = new Loaded<>(api.runningTrains(), clock.instant());
             }
         } catch (DataSourceException e) {
@@ -214,8 +218,9 @@ public final class RailRadarTrainDataProvider implements TrainDataProvider {
                     return;
                 }
                 // Set first, so a failing source is retried at the normal pace rather than constantly.
-                refreshAt = clock.instant().plus(refreshEvery);
+                refreshAt = clock.instant().plus(refreshPolicy.normal());
                 journey = mapped().journey(api.live(number));
+                refreshAt = clock.instant().plus(refreshPolicy.nextRefresh(journey, clock.instant()));
             } catch (DataSourceException e) {
                 // Keep the last report. Its age already tells the user how far to trust it.
                 log.log(System.Logger.Level.WARNING, "No live update for train " + number + ": " + e.getMessage());

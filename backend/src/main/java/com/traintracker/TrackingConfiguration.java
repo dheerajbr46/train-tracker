@@ -4,6 +4,7 @@ import com.traintracker.railradar.RailRadarClient;
 import com.traintracker.railradar.RailRadarTrainDataProvider;
 import com.traintracker.simulation.SimulatedTrainDataProvider;
 import com.traintracker.tracking.PositionEstimator;
+import com.traintracker.tracking.RefreshPolicy;
 import com.traintracker.tracking.TrackingService;
 import com.traintracker.tracking.TrainDataProvider;
 import org.springframework.context.annotation.Bean;
@@ -32,7 +33,10 @@ public class TrackingConfiguration {
         if (settings.apiKey() == null || settings.apiKey().isBlank()) {
             throw new IllegalStateException("Set RAILRADAR_API_KEY to use the RailRadar source");
         }
+        TrackerProperties.TrainRefresh refresh = settings.trainRefresh();
         return new RailRadarTrainDataProvider(new RailRadarClient(settings.baseUrl(), settings.apiKey()),
-                settings.refreshEvery(), Clock.systemUTC(), Thread::startVirtualThread);
+                settings.mapRefreshEvery(),
+                new RefreshPolicy(refresh.nearStation(), refresh.normal(), refresh.farFromStation()),
+                Clock.systemUTC(), Thread::startVirtualThread);
     }
 }

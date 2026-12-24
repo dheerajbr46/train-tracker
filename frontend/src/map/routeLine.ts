@@ -38,6 +38,13 @@ export class RouteLine {
     return [...this.path.slice(0, index + 1), this.pointAt(km)];
   }
 
+  /** The part of the line between two distances. */
+  pathBetween(fromKm: number, toKm: number): LatLng[] {
+    const from = this.locate(fromKm).index;
+    const to = this.locate(toKm).index;
+    return [this.pointAt(fromKm), ...this.path.slice(from + 1, to + 1), this.pointAt(toKm)];
+  }
+
   private locate(km: number): { index: number; fraction: number } {
     const target = Math.min(Math.max(km, 0), this.lengthKm);
     let low = 0;

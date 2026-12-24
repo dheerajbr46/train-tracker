@@ -16,8 +16,13 @@ tracker:
   railradar:
     base-url: https://api.railradar.in
     api-key: ${RAILRADAR_API_KEY:}
-    # Each refresh of a watched train uses one request. The free plan has 500 a month.
-    refresh-every: ${RAILRADAR_REFRESH_EVERY:5m}
+    # Every refresh uses one request. The free plan has 500 a month.
+    map-refresh-every: ${RAILRADAR_MAP_REFRESH_EVERY:5m}
+    # For each watched train. Lower these after moving to a paid plan.
+    train-refresh:
+      near-station: ${RAILRADAR_REFRESH_NEAR:2m}
+      normal: ${RAILRADAR_REFRESH_NORMAL:5m}
+      far-from-station: ${RAILRADAR_REFRESH_FAR:10m}
 
 management:
   endpoints:

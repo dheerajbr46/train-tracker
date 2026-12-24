@@ -3,9 +3,12 @@ import { trainIconSvg } from '../icons/iconSvg';
 import { TrainMotion } from '../tracking/trainMotion';
 import { RouteLine } from './routeLine';
 import { StationLabels } from './stationLabels';
+import { TrackFlow } from './trackFlow';
 import { TrainCard } from './trainCard';
 
 const COVERED_LINE_REFRESH_MS = 250;
+/** A share of the route rather than a distance, so the light can be seen when the whole route is in view. */
+const FLOW_SHARE_OF_ROUTE = 0.25;
 const ROUTE_PADDING = 72;
 
 /** One train with its route and stations, moved smoothly on every frame. */
@@ -16,6 +19,7 @@ export class SelectedTrainLayer {
   private readonly motion = new TrainMotion();
   private readonly shapes: google.maps.Polyline[];
   private readonly covered: google.maps.Polyline;
+  private readonly flow: TrackFlow;
   private readonly stations: StationLabels;
   private readonly train: google.maps.marker.AdvancedMarkerElement;
   private readonly content = document.createElement('div');
@@ -37,6 +41,7 @@ export class SelectedTrainLayer {
       new google.maps.Polyline({ map, path, strokeColor: '#8a94a0', strokeWeight: 5, zIndex: 2 }),
     ];
     this.covered = new google.maps.Polyline({ map, path: [], strokeColor: '#1257c9', strokeWeight: 5, zIndex: 3 });
+    this.flow = new TrackFlow(map);
     this.stations = new StationLabels(map, stops, this.line);
 
     this.content.className = 'train-marker';
@@ -59,12 +64,15 @@ export class SelectedTrainLayer {
     this.content.dataset.quality = update.quality;
     this.stations.update(update);
     this.latest = update;
+    // Without a recent report we can't claim the train is moving.
+    this.flow.setSpeed(update.status === 'RUNNING' && update.quality !== 'STALE' ? update.speedKmph : 0);
     this.card.update(update, this.line.headingAt(this.shownKm));
   }
 
   destroy(): void {
     cancelAnimationFrame(this.frame);
     [...this.shapes, this.covered].forEach((shape) => shape.setMap(null));
+    this.flow.destroy();
     this.stations.destroy();
     this.train.map = null;
   }
@@ -79,8 +87,10 @@ export class SelectedTrainLayer {
       if (!this.train.map) this.train.map = this.map;
       if (now - this.coveredDrawnAt > COVERED_LINE_REFRESH_MS) {
         this.covered.setPath(this.line.pathUpTo(km));
+        this.flow.setPath(this.line.pathBetween(km, km + this.line.lengthKm * FLOW_SHARE_OF_ROUTE));
         this.coveredDrawnAt = now;
       }
+      this.flow.animate(now);
       if (this.following) this.map.moveCamera({ center: position });
     }
     this.frame = requestAnimationFrame(this.animate);

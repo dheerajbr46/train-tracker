@@ -20,10 +20,19 @@ class FakeEventSource {
   }
 }
 
+let page: EventTarget & { hidden: boolean };
+
+function setHidden(hidden: boolean) {
+  page.hidden = hidden;
+  page.dispatchEvent(new Event('visibilitychange'));
+}
+
 beforeEach(() => {
   FakeEventSource.opened = [];
   vi.useFakeTimers();
   vi.stubGlobal('EventSource', FakeEventSource);
+  page = Object.assign(new EventTarget(), { hidden: false });
+  vi.stubGlobal('document', page);
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -52,4 +61,16 @@ it('does not reconnect after the viewer has left', () => {
   stop();
   vi.advanceTimersByTime(10_000);
   expect(FakeEventSource.opened).toHaveLength(1);
+});
+
+it('stops while the page is hidden and starts again when it is back', () => {
+  const stop = watchTrain('1', vi.fn(), vi.fn());
+  setHidden(true);
+  expect(FakeEventSource.opened[0]!.readyState).toBe(FakeEventSource.CLOSED);
+  setHidden(false);
+  expect(FakeEventSource.opened).toHaveLength(2);
+  stop();
+  setHidden(true);
+  setHidden(false);
+  expect(FakeEventSource.opened).toHaveLength(2);
 });

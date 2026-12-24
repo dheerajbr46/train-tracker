@@ -31,7 +31,8 @@ It is also a place to practise good engineering: starting small, keeping the des
 ## What it does
 
 - **Trains around you:** share your location to see nearby trains, closest first. If you don't, you see all of India.
-- **Smooth live tracking:** the train glides along its route, and **Follow train** keeps it in view.
+- **Smooth live tracking:** the train glides along its route, and **Follow train** keeps it in view. Light
+  runs along the track ahead of a moving train, so you can see it's running even when zoomed out.
 - **An icon for every kind of train:** 27 types, from Vande Bharat and Duronto to passenger and suburban trains.
 - **Station details:** time, expected platform and halt for each stop ahead, with a reminder to check the station boards.
 - **Train card:** tap the train itself for its name, route, speed and delay, in a card that moves along with it.
@@ -49,7 +50,7 @@ railway data key.
 |---|---|
 | Demo trains, map screens, search, icons, labels | Built and tested |
 | Position and delay logic | Built, with unit tests |
-| Google Maps | Works with a real key, on demo trains |
+| Google Maps | Working, with a real key |
 | Real trains through RailRadar | Working. Accuracy against the official enquiry service is still to be measured |
 | Watchlist and alerts | Planned |
 
@@ -114,10 +115,17 @@ Demo time runs 20 times faster than real life. Change `tracker.simulation.clock-
 | Loading the list of trains, once a day | 1 |
 | Opening a train for the first time that day | 2 |
 | Keeping the map of all trains open, however many people do | 1 every 5 minutes |
-| Watching a train, however many people watch | 1 every 5 minutes |
+| Watching a train within 10 minutes of a station | 1 every 2 minutes |
+| Watching a train between stations | 1 every 5 minutes |
+| Watching a train more than 30 minutes from a station | 1 every 10 minutes |
+
+Several people watching the same train share its requests. Trains that stop every few minutes stay at 1 every 5 minutes.
+Nothing is requested for a train once it has arrived, apart from a check every 3 hours for its next run, or while the page
+is in the background.
 
 Stay on demo data while working on screens, and switch to real data only to check real trains.
-**Going live:** upgrade the RailRadar plan and set `RAILRADAR_REFRESH_EVERY` lower, for example `60s`. No code changes.
+**Going live:** upgrade the RailRadar plan and set `RAILRADAR_REFRESH_NEAR`,
+`RAILRADAR_REFRESH_NORMAL`, `RAILRADAR_REFRESH_FAR` and `RAILRADAR_MAP_REFRESH_EVERY` lower. No code changes.
 The day's cache is in memory, so each backend restart loads it again.
 
 **Still to confirm with real trains:** the RailRadar docs don't say whether `distanceFromOriginKm` is the train's own distance

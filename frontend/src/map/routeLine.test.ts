@@ -26,3 +26,9 @@ it('knows which way the train is heading', () => {
   expect(line.headingAt(10)).toBeCloseTo(90, 1);
   expect(line.headingAt(200)).toBeCloseTo(0, 1);
 });
+
+it('returns the line between two points along it', () => {
+  const [from, to] = [line.lengthKm * 0.25, line.lengthKm * 0.75];
+  expect(line.pathBetween(from, to)).toEqual([line.pointAt(from), { lat: 0, lng: 1 }, line.pointAt(to)]);
+  expect(line.pathBetween(from, from + 1)).toHaveLength(2);
+});

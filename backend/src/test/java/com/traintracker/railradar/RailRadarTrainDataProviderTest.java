@@ -6,6 +6,7 @@ import com.traintracker.domain.Stop;
 import com.traintracker.domain.Train;
 import com.traintracker.domain.TrainType;
 import com.traintracker.tracking.DataSourceException;
+import com.traintracker.tracking.RefreshPolicy;
 import org.junit.jupiter.api.Test;
 
 import java.time.Clock;
@@ -27,7 +28,9 @@ class RailRadarTrainDataProviderTest {
     private final FakeApi api = new FakeApi();
     private final ManualClock clock = new ManualClock();
     private final RailRadarTrainDataProvider provider =
-            new RailRadarTrainDataProvider(api, Duration.ofMinutes(5), clock, Runnable::run);
+            new RailRadarTrainDataProvider(api, Duration.ofMinutes(5),
+                    new RefreshPolicy(Duration.ofMinutes(2), Duration.ofMinutes(5), Duration.ofMinutes(10)),
+                    clock, Runnable::run);
 
     @Test
     void searchUsesOneRequestHoweverMuchIsTyped() {
@@ -118,7 +121,10 @@ class RailRadarTrainDataProviderTest {
             provider.currentJourney("12001");
         }
         assertEquals(4, api.calls); // names, details, route, live
-        clock.now = clock.now.plus(Duration.ofMinutes(5));
+        clock.now = clock.now.plus(Duration.ofMinutes(9)); // An hour from the next station, so no hurry.
+        provider.currentJourney("12001");
+        assertEquals(4, api.calls);
+        clock.now = clock.now.plus(Duration.ofMinutes(10));
         provider.currentJourney("12001");
         assertEquals(5, api.calls);
     }
@@ -128,7 +134,7 @@ class RailRadarTrainDataProviderTest {
         provider.findTrain("12001");
         Journey before = provider.currentJourney("12001").orElseThrow();
         api.failLive = true;
-        clock.now = clock.now.plus(Duration.ofMinutes(5));
+        clock.now = clock.now.plus(Duration.ofMinutes(10));
         provider.currentJourney("12001");
         provider.currentJourney("12001");
 

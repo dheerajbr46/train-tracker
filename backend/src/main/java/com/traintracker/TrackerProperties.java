@@ -14,12 +14,17 @@ public record TrackerProperties(Duration pushInterval, Source source, Simulation
     public record Simulation(double clockRate) {
     }
 
-    public record RailRadar(String baseUrl, String apiKey, Duration refreshEvery) {
+    public record RailRadar(String baseUrl, String apiKey, Duration mapRefreshEvery, TrainRefresh trainRefresh) {
 
         /** Records print every field by default, which would put the key in logs. */
         @Override
         public String toString() {
-            return "RailRadar[baseUrl=" + baseUrl + ", refreshEvery=" + refreshEvery + "]";
+            return "RailRadar[baseUrl=" + baseUrl + ", mapRefreshEvery=" + mapRefreshEvery
+                    + ", trainRefresh=" + trainRefresh + "]";
         }
+    }
+
+    /** How often to ask for a watched train, by how soon it reaches a station. */
+    public record TrainRefresh(Duration nearStation, Duration normal, Duration farFromStation) {
     }
 }

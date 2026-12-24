@@ -99,28 +99,41 @@ const RETRY_MS = 3_000;
 /**
  * Opens the live stream and keeps it open. The browser retries a dropped connection by itself, but gives up
  * for good if the server answers with an error, as it does during a restart. That case is retried here.
+ * The stream is closed while the page is hidden, because every watched train uses up paid requests.
  */
 export function watchTrain(
   number: string,
   onUpdate: (update: PositionUpdate) => void,
   onConnectionChange: (connected: boolean) => void,
 ): () => void {
-  let source: EventSource;
+  let source: EventSource | undefined;
   let retry: ReturnType<typeof setTimeout> | undefined;
 
   function open() {
-    source = new EventSource(`/api/trains/${encodeURIComponent(number)}/live`);
-    source.onopen = () => onConnectionChange(true);
-    source.onmessage = (event: MessageEvent<string>) => onUpdate(JSON.parse(event.data) as PositionUpdate);
-    source.onerror = () => {
+    const stream = new EventSource(`/api/trains/${encodeURIComponent(number)}/live`);
+    source = stream;
+    stream.onopen = () => onConnectionChange(true);
+    stream.onmessage = (event: MessageEvent<string>) => onUpdate(JSON.parse(event.data) as PositionUpdate);
+    stream.onerror = () => {
       onConnectionChange(false);
-      if (source.readyState === EventSource.CLOSED) retry = setTimeout(open, RETRY_MS);
+      if (stream.readyState === EventSource.CLOSED) retry = setTimeout(open, RETRY_MS);
     };
   }
 
-  open();
-  return () => {
+  function close() {
     clearTimeout(retry);
-    source.close();
+    source?.close();
+  }
+
+  function onVisibilityChange() {
+    close();
+    if (!document.hidden) open();
+  }
+
+  if (!document.hidden) open();
+  document.addEventListener('visibilitychange', onVisibilityChange);
+  return () => {
+    document.removeEventListener('visibilitychange', onVisibilityChange);
+    close();
   };
 }
