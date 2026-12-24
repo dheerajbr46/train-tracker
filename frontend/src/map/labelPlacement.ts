@@ -21,6 +21,16 @@ const SIDES: { placement: Placement; bearing: number; clearance: number }[] = [
   { placement: 'below', bearing: 180, clearance: 65 },
 ];
 
+/** Top of the map, in pixels, that the search box covers. */
+const SEARCH_BOX_HEIGHT = 68;
+const EDGE_MARGIN = 4;
+
+/** The part of the map where a label can be read. */
+export function visibleMap(mapDiv: HTMLElement): Box {
+  const { left, top, right, bottom } = mapDiv.getBoundingClientRect();
+  return { left: left + EDGE_MARGIN, top: top + SEARCH_BOX_HEIGHT, right: right - EDGE_MARGIN, bottom: bottom - EDGE_MARGIN };
+}
+
 const angleBetween = (a: number, b: number) => Math.abs(((a - b + 540) % 360) - 180);
 
 /**

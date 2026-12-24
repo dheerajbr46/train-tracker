@@ -34,6 +34,7 @@ It is also a place to practise good engineering: starting small, keeping the des
 - **Smooth live tracking:** the train glides along its route, and **Follow train** keeps it in view.
 - **An icon for every kind of train:** 27 types, from Vande Bharat and Duronto to passenger and suburban trains.
 - **Station details:** time, expected platform and halt for each stop ahead, with a reminder to check the station boards.
+- **Train card:** tap the train itself for its name, route, speed and delay, in a card that moves along with it.
 - **Labels on the map:** the next station is labelled as the train approaches. Tap any other station to see its details.
 - **Honest positions:** each one is marked live, estimated or without recent signal, and shows how old the last report is.
 - **Search** by train number, name or station, with a link you can share for each train.
@@ -45,9 +46,9 @@ Early version. It runs on **made-up demo trains** by default, so anyone can try 
 
 | Part | State |
 |---|---|
-| Demo trains, map screens, search, icons, labels | Built. Tested in a browser with a stand-in for Google Maps |
+| Demo trains, map screens, search, icons, labels | Built and tested |
 | Position and delay logic | Built, with unit tests |
-| Google Maps | Built. Not yet tried with a real key |
+| Google Maps | Works with a real key, on demo trains |
 | Real trains through RailRadar | Built from their documentation. Not yet tried with live data |
 | Watchlist and alerts | Planned |
 

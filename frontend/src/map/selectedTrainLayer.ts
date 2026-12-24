@@ -3,6 +3,7 @@ import { trainIconSvg } from '../icons/iconSvg';
 import { TrainMotion } from '../tracking/trainMotion';
 import { RouteLine } from './routeLine';
 import { StationLabels } from './stationLabels';
+import { TrainCard } from './trainCard';
 
 const COVERED_LINE_REFRESH_MS = 250;
 const ROUTE_PADDING = 72;
@@ -19,6 +20,9 @@ export class SelectedTrainLayer {
   private readonly train: google.maps.marker.AdvancedMarkerElement;
   private readonly content = document.createElement('div');
   private readonly heading: HTMLElement;
+  private readonly card: TrainCard;
+  private latest: PositionUpdate | null = null;
+  private shownKm = 0;
   private coveredDrawnAt = 0;
   private frame: number;
 
@@ -38,7 +42,10 @@ export class SelectedTrainLayer {
     this.content.className = 'train-marker';
     this.content.innerHTML = `<i class="heading"></i>${trainIconSvg(type)}`;
     this.heading = this.content.querySelector<HTMLElement>('.heading')!;
-    this.train = new google.maps.marker.AdvancedMarkerElement({ content: this.content, title: name, zIndex: 10 });
+    this.train = new google.maps.marker.AdvancedMarkerElement({ content: this.content, title: name, zIndex: 10, gmpClickable: true });
+    this.card = new TrainCard(this.content, map.getDiv(), details);
+    this.content.append(this.card.element);
+    this.train.addEventListener('gmp-click', () => this.card.toggle(this.latest, this.line.headingAt(this.shownKm)));
 
     const bounds = new google.maps.LatLngBounds();
     path.forEach((point) => bounds.extend(point));
@@ -51,6 +58,8 @@ export class SelectedTrainLayer {
     this.motion.update(update, this.details.stops[update.nextStopIndex]!.km, performance.now());
     this.content.dataset.quality = update.quality;
     this.stations.update(update);
+    this.latest = update;
+    this.card.update(update, this.line.headingAt(this.shownKm));
   }
 
   destroy(): void {
@@ -63,6 +72,7 @@ export class SelectedTrainLayer {
   private readonly animate = (now: number): void => {
     const km = this.motion.kmAt(now);
     if (km !== null) {
+      this.shownKm = km;
       const position = this.line.pointAt(km);
       this.train.position = position;
       this.heading.style.rotate = `${this.line.headingAt(km)}deg`;

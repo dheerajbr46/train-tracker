@@ -1,13 +1,10 @@
 import type { PositionUpdate, TrainDetails } from '../api/trains';
 import { currentStop, stationLabel } from '../tracking/stationLabel';
-import { fitPlacement, LABEL_GAP, rankPlacements, type Placement } from './labelPlacement';
+import { fitPlacement, LABEL_GAP, rankPlacements, visibleMap, type Placement } from './labelPlacement';
 import type { RouteLine } from './routeLine';
 
 /** How far from a station to look when judging which way its track runs. */
 const TRACK_SAMPLE_KM = 3;
-/** Top of the map, in pixels, that the search box covers. */
-const SEARCH_BOX_HEIGHT = 68;
-const EDGE_MARGIN = 4;
 
 /**
  * The stations of one train, with a label on the one it is heading for.
@@ -109,19 +106,13 @@ class Label {
 
   place(ranked: Placement[], station: HTMLElement, mapDiv: HTMLElement): void {
     const dot = station.getBoundingClientRect();
-    const map = mapDiv.getBoundingClientRect();
     const inUse = station === this.station ? (this.content.dataset.placement as Placement | undefined) : undefined;
     this.station = station;
     this.content.dataset.placement = fitPlacement(
       ranked,
       { x: dot.left + dot.width / 2, y: dot.top + dot.height / 2 },
       { width: this.content.offsetWidth, height: this.content.offsetHeight },
-      {
-        left: map.left + EDGE_MARGIN,
-        top: map.top + SEARCH_BOX_HEIGHT,
-        right: map.right - EDGE_MARGIN,
-        bottom: map.bottom - EDGE_MARGIN,
-      },
+      visibleMap(mapDiv),
       inUse,
     );
   }
