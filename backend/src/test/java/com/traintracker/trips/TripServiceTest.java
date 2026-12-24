@@ -70,6 +70,13 @@ class TripServiceTest {
     }
 
     @Test
+    void acceptsARunThatWentToTheBrowserAndBack() {
+        Instant run = trips.departures(TRAIN, "WL").getFirst().runStart();
+        trips.add(ME, TRAIN, Instant.ofEpochMilli(run.toEpochMilli()), "WL", "KMT");
+        assertEquals(1, trips.trips(ME).size());
+    }
+
+    @Test
     void refusesTripsThatMakeNoSense() {
         Instant run = trips.departures(TRAIN, "WL").getFirst().runStart();
         assertThrows(InvalidTripException.class, () -> trips.add(ME, TRAIN, run, "KMT", "WL"));
@@ -100,7 +107,7 @@ class TripServiceTest {
     }
 
     private static final class ManualClock extends Clock {
-        Instant now = Instant.parse("2026-01-01T06:00:00Z");
+        Instant now = Instant.parse("2026-01-01T06:00:00.123456789Z");
 
         @Override
         public Instant instant() {
