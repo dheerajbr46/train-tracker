@@ -8,6 +8,7 @@ import org.springframework.web.client.RestClientException;
 
 import java.net.http.HttpClient;
 import java.time.Duration;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 
@@ -45,8 +46,10 @@ public final class RailRadarClient implements RailRadarApi {
     }
 
     @Override
-    public Live live(String number) {
-        return get(new ParameterizedTypeReference<>() { }, "/v1/trains/{number}/live?haltsOnly=true", number);
+    public Live live(String number, LocalDate date) {
+        return date == null
+                ? get(new ParameterizedTypeReference<>() { }, "/v1/trains/{number}/live?haltsOnly=true", number)
+                : get(new ParameterizedTypeReference<>() { }, "/v1/trains/{number}/live?haltsOnly=true&date={date}", number, date);
     }
 
     @Override

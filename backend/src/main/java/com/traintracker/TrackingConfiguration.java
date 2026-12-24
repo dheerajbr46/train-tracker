@@ -7,6 +7,8 @@ import com.traintracker.tracking.PositionEstimator;
 import com.traintracker.tracking.RefreshPolicy;
 import com.traintracker.tracking.TrackingService;
 import com.traintracker.tracking.TrainDataProvider;
+import com.traintracker.trips.TripRepository;
+import com.traintracker.trips.TripService;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -27,6 +29,11 @@ public class TrackingConfiguration {
     @Bean
     TrackingService trackingService(TrainDataProvider provider) {
         return new TrackingService(provider, new PositionEstimator());
+    }
+
+    @Bean
+    TripService tripService(TrainDataProvider provider, TripRepository repository) {
+        return new TripService(provider, repository);
     }
 
     private static TrainDataProvider railRadar(TrackerProperties.RailRadar settings) {

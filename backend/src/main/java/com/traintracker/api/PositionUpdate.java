@@ -21,14 +21,16 @@ public record PositionUpdate(
         List<StopTimeView> stops) {
 
     public record StopTimeView(long scheduledArrival, long expectedArrival,
-                               long scheduledDeparture, long expectedDeparture, String platform) {
+                               long scheduledDeparture, long expectedDeparture, String platform,
+                               boolean recorded) {
     }
 
     public static PositionUpdate of(TrainPosition position, double clockRate) {
         List<StopTimeView> stops = position.stops().stream()
                 .map(stop -> new StopTimeView(
                         stop.scheduledArrival().toEpochMilli(), stop.expectedArrival().toEpochMilli(),
-                        stop.scheduledDeparture().toEpochMilli(), stop.expectedDeparture().toEpochMilli(), stop.platform()))
+                        stop.scheduledDeparture().toEpochMilli(), stop.expectedDeparture().toEpochMilli(), stop.platform(),
+                        stop.recorded()))
                 .toList();
         Instant observedAt = position.observedAt();
         return new PositionUpdate(position.status(), position.quality(), position.km(), position.speedKmph(),

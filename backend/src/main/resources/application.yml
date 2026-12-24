@@ -4,12 +4,19 @@ spring:
   threads:
     virtual:
       enabled: true
+  datasource:
+    # A file next to the app, so there is nothing to install. Set these to use PostgreSQL when hosting it.
+    url: ${TRIPS_DB_URL:jdbc:h2:file:./data/trips;MODE=PostgreSQL}
+    username: ${TRIPS_DB_USER:sa}
+    password: ${TRIPS_DB_PASSWORD:}
 
 tracker:
   # demo: made-up trains, free and offline. railradar: real trains, needs RAILRADAR_API_KEY.
   source: ${TRACKER_SOURCE:demo}
   # How often each watched train is recalculated and pushed to viewers.
   push-interval: 2s
+  # How often saved trips are checked. This does not decide how often RailRadar is asked.
+  trip-update-interval: 10s
   simulation:
     # Simulated minutes per real minute. Use 1 for real-life speed.
     clock-rate: 20

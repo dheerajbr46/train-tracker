@@ -115,6 +115,33 @@ class RailRadarTrainDataProviderTest {
     }
 
     @Test
+    void listsRunsOnlyOnTheDaysTheTrainRuns() {
+        // 1 January 2026 is a Thursday, and the train leaves at 23:00 in India.
+        assertEquals(List.of(Instant.parse("2026-01-01T17:30:00Z"), Instant.parse("2026-01-03T17:30:00Z")),
+                provider.runs("12001", Instant.parse("2026-01-01T00:00:00Z"), Instant.parse("2026-01-07T00:00:00Z")));
+    }
+
+    @Test
+    void asksForTheRightDayAndSharesTheRunInProgress() {
+        provider.journey("12001", Instant.parse("2026-01-03T17:30:00Z"));
+        assertEquals(LocalDate.of(2026, 1, 3), api.askedFor);
+
+        provider.currentJourney("12001");
+        int calls = api.calls;
+        provider.journey("12001", Instant.parse("2026-01-01T17:30:00Z"));
+        assertEquals(calls, api.calls);
+    }
+
+    @Test
+    void keepsOnlyTimesThatWereReallySeen() {
+        provider.findTrain("12001");
+        var actual = provider.currentJourney("12001").orElseThrow().actual();
+
+        assertEquals(Instant.parse("2026-01-01T19:47:00Z"), actual.get("B").departure());
+        assertEquals(null, actual.get("C"));
+    }
+
+    @Test
     void refreshesOnlyWhenDue() {
         provider.findTrain("12001");
         for (int i = 0; i < 100; i++) {
@@ -144,6 +171,7 @@ class RailRadarTrainDataProviderTest {
 
     private static final class FakeApi implements RailRadarApi {
         int calls;
+        LocalDate askedFor;
         boolean isLive = true;
         double railwayKm = 60;
         OffsetDateTime updatedAt = OffsetDateTime.parse("2026-01-02T00:00:00+05:30");
@@ -158,7 +186,7 @@ class RailRadarTrainDataProviderTest {
         @Override
         public Details details(String number) {
             calls++;
-            return new Details(new TrainInfo(number, "Night Express", "Superfast Express"), List.of(
+            return new Details(new TrainInfo(number, "Night Express", "Superfast Express", List.of("thu", "sat")), List.of(
                     new RouteStop(new Station("A", "A", 0.0, 0.0), true, null, null, "23:00", 1, 0, "1"),
                     new RouteStop(new Station("X", "Pass-through", 0.0, 0.5), false, "23:50", 1, "23:50", 1, 55, "1"),
                     new RouteStop(new Station("B", "B", 0.0, 1.0), true, "01:00", 2, "01:05", 2, 120, "1"),
@@ -181,14 +209,16 @@ class RailRadarTrainDataProviderTest {
         }
 
         @Override
-        public Live live(String number) {
+        public Live live(String number, LocalDate date) {
             calls++;
+            askedFor = date;
             if (failLive) {
                 throw new DataSourceException("quota used up", null);
             }
             return new Live(LocalDate.of(2026, 1, 1), updatedAt, isLive,
                     new CurrentLocation(railwayKm, 10.0),
-                    List.of(new LiveStop("B", "4")));
+                    List.of(new LiveStop("B", "4", null, OffsetDateTime.parse("2026-01-02T01:17:00+05:30"), "observed"),
+                            new LiveStop("C", null, OffsetDateTime.parse("2026-01-02T03:09:00+05:30"), null, "estimated")));
         }
     }
 

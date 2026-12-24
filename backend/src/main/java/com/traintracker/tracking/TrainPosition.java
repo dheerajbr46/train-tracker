@@ -20,7 +20,9 @@ public record TrainPosition(
         int nextStopIndex,
         List<StopTime> stops) {
 
+    /** @param recorded true if the "expected" times are what really happened */
     public record StopTime(String code, Instant scheduledArrival, Instant expectedArrival,
-                           Instant scheduledDeparture, Instant expectedDeparture, String platform) {
+                           Instant scheduledDeparture, Instant expectedDeparture, String platform,
+                           boolean recorded) {
     }
 }

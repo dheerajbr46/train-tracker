@@ -1,5 +1,6 @@
 package com.traintracker.railradar;
 
+import com.traintracker.domain.ActualTimes;
 import com.traintracker.domain.GeoPoint;
 import com.traintracker.domain.Journey;
 import com.traintracker.domain.Observation;
@@ -10,16 +11,24 @@ import com.traintracker.domain.TrainType;
 import com.traintracker.railradar.RailRadarApi.CurrentLocation;
 import com.traintracker.railradar.RailRadarApi.Details;
 import com.traintracker.railradar.RailRadarApi.Live;
+import com.traintracker.railradar.RailRadarApi.LiveStop;
 import com.traintracker.railradar.RailRadarApi.RouteStop;
 
+import java.time.DayOfWeek;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * RailRadar's data for one train, in this app's terms.
@@ -35,11 +44,14 @@ final class MappedTrain {
     private final Train train;
     private final LocalTime originDeparture;
     private final List<Double> railwayKm;
+    /** Empty if RailRadar doesn't say, which is treated as every day. */
+    private final Set<DayOfWeek> runDays;
 
-    private MappedTrain(Train train, LocalTime originDeparture, List<Double> railwayKm) {
+    private MappedTrain(Train train, LocalTime originDeparture, List<Double> railwayKm, Set<DayOfWeek> runDays) {
         this.train = train;
         this.originDeparture = originDeparture;
         this.railwayKm = railwayKm;
+        this.runDays = runDays;
     }
 
     Train train() {
@@ -83,7 +95,7 @@ final class MappedTrain {
         RailRadarApi.TrainInfo info = details.train();
         TrainType type = TrainType.classify(info.type(), info.name(), info.number());
         return new MappedTrain(new Train(info.number(), info.name(), type, stops, path),
-                LocalTime.parse(origin.departure()), railwayKm);
+                LocalTime.parse(origin.departure()), railwayKm, runDays(info.runDays()));
     }
 
     Journey journey(Live live) {
@@ -92,7 +104,48 @@ final class MappedTrain {
         // Anything RailRadar doesn't call live is its own estimate, so it must not be shown as a report.
         boolean reported = live.isLive() && live.lastUpdatedAt() != null
                 && location != null && location.distanceFromOriginKm() != null;
-        return new Journey(withLatestPlatforms(live), start, reported ? observation(live, start) : null);
+        return new Journey(withLatestPlatforms(live), start, reported ? observation(live, start) : null, actualTimes(live));
+    }
+
+    /** When this train leaves its first station, for every run in a period. */
+    List<Instant> runs(Instant from, Instant to) {
+        return LocalDate.ofInstant(from, INDIA).datesUntil(LocalDate.ofInstant(to, INDIA).plusDays(1))
+                .filter(date -> runDays.isEmpty() || runDays.contains(date.getDayOfWeek()))
+                .map(date -> date.atTime(originDeparture).atZone(INDIA).toInstant())
+                .filter(start -> !start.isBefore(from) && !start.isAfter(to))
+                .toList();
+    }
+
+    static LocalDate runDate(Instant runStart) {
+        return LocalDate.ofInstant(runStart, INDIA);
+    }
+
+    private static Set<DayOfWeek> runDays(List<String> names) {
+        if (names == null) {
+            return Set.of();
+        }
+        return Arrays.stream(DayOfWeek.values())
+                .filter(day -> names.contains(day.name().substring(0, 3).toLowerCase(Locale.ROOT)))
+                .collect(Collectors.toSet());
+    }
+
+    /** Times RailRadar worked out rather than saw are left out, so they never look like the real thing. */
+    private static Map<String, ActualTimes> actualTimes(Live live) {
+        if (live.route() == null) {
+            return Map.of();
+        }
+        Map<String, ActualTimes> times = new HashMap<>();
+        for (LiveStop stop : live.route()) {
+            boolean seen = "observed".equalsIgnoreCase(stop.provenance());
+            if (seen && (stop.actualArrival() != null || stop.actualDeparture() != null)) {
+                times.put(stop.stationCode(), new ActualTimes(instant(stop.actualArrival()), instant(stop.actualDeparture())));
+            }
+        }
+        return times;
+    }
+
+    private static Instant instant(OffsetDateTime time) {
+        return time == null ? null : time.toInstant();
     }
 
     /** The live answer can carry a newer platform than the timetable. */

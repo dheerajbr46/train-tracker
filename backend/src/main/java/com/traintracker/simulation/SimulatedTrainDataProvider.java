@@ -1,8 +1,10 @@
 package com.traintracker.simulation;
 
+import com.traintracker.domain.ActualTimes;
 import com.traintracker.domain.Journey;
 import com.traintracker.domain.MapTrain;
 import com.traintracker.domain.Observation;
+import com.traintracker.domain.Stop;
 import com.traintracker.domain.Timetable;
 import com.traintracker.domain.TrackLine;
 import com.traintracker.domain.Train;
@@ -21,6 +23,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 /**
  * Imitates a real feed: a report every few minutes, a delay that drifts, and one stretch with no signal,
@@ -79,11 +82,25 @@ public final class SimulatedTrainDataProvider implements TrainDataProvider {
 
     @Override
     public Optional<Journey> currentJourney(String number) {
+        return findTrain(number).flatMap(train -> journey(number, scheduledStart(train, clock.instant())));
+    }
+
+    @Override
+    public Optional<Journey> journey(String number, Instant runStart) {
         return findTrain(number).map(train -> {
-            Instant now = clock.instant();
-            Instant start = scheduledStart(train, now);
-            return new Journey(train, start, latestReport(train, start, now));
+            Observation latest = latestReport(train, runStart, clock.instant());
+            return new Journey(train, runStart, latest, actualTimes(train, runStart, latest));
         });
+    }
+
+    @Override
+    public List<Instant> runs(String number, Instant from, Instant to) {
+        return findTrain(number).stream().flatMap(train -> {
+            Duration cycle = cycle(train);
+            Instant first = scheduledStart(train, from.plus(cycle).minus(WAIT_BEFORE_START));
+            return Stream.iterate(first, start -> !start.isAfter(to), start -> start.plus(cycle))
+                    .filter(start -> !start.isBefore(from));
+        }).toList();
     }
 
     @Override
@@ -93,7 +110,8 @@ public final class SimulatedTrainDataProvider implements TrainDataProvider {
     }
 
     private Optional<MapTrain> runningTrain(Train train, Instant now) {
-        TrainPosition position = estimator.estimate(currentJourney(train.number()).orElseThrow(), now);
+        TrainPosition position = estimator.estimate(
+                new Journey(train, scheduledStart(train, now), latestReport(train, scheduledStart(train, now), now)), now);
         if (position.status() == TrainStatus.NOT_STARTED || position.status() == TrainStatus.ARRIVED) {
             return Optional.empty();
         }
@@ -118,10 +136,40 @@ public final class SimulatedTrainDataProvider implements TrainDataProvider {
     }
 
     private Instant scheduledStart(Train train, Instant now) {
-        Duration cycle = train.destination().arrival().plus(TURNAROUND);
+        Duration cycle = cycle(train);
         Instant firstStart = epoch.minus(headStart(train));
         long run = Math.floorDiv(Duration.between(firstStart, now).plus(WAIT_BEFORE_START).toMillis(), cycle.toMillis());
         return firstStart.plusMillis(run * cycle.toMillis());
+    }
+
+    private static Duration cycle(Train train) {
+        return train.destination().arrival().plus(TURNAROUND);
+    }
+
+    /** When the train really reached and left each stop, up to its latest report. */
+    private static Map<String, ActualTimes> actualTimes(Train train, Instant start, Observation latest) {
+        Map<String, ActualTimes> times = new HashMap<>();
+        if (latest == null) {
+            return times;
+        }
+        Duration minute = Duration.ofMinutes(1);
+        Duration reported = Duration.between(start, latest.observedAt());
+        Duration at = Duration.ZERO;
+        for (Stop stop : train.stops()) {
+            while (at.compareTo(reported) <= 0 && actualKm(train, at) < stop.km()) {
+                at = at.plus(minute);
+            }
+            if (at.compareTo(reported) > 0) {
+                break;
+            }
+            Duration arrival = at;
+            while (at.compareTo(reported) <= 0 && actualKm(train, at) <= stop.km()) {
+                at = at.plus(minute);
+            }
+            boolean left = at.compareTo(reported) <= 0;
+            times.put(stop.code(), new ActualTimes(start.plus(arrival), left ? start.plus(at) : null));
+        }
+        return times;
     }
 
     /** Trains are already under way at the start, spread out along their routes. */

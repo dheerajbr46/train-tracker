@@ -14,6 +14,7 @@ import com.traintracker.tracking.TrainDataProvider;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
@@ -30,6 +31,8 @@ import java.util.concurrent.locks.ReentrantLock;
  */
 public final class RailRadarTrainDataProvider implements TrainDataProvider {
 
+    /** No train takes longer than this, so older runs can be forgotten. */
+    private static final int KEEP_RUNS_DAYS = 5;
     private static final Duration TIMETABLE_LIFETIME = Duration.ofHours(24);
 
     private static final System.Logger log = System.getLogger(RailRadarTrainDataProvider.class.getName());
@@ -85,7 +88,20 @@ public final class RailRadarTrainDataProvider implements TrainDataProvider {
 
     @Override
     public Optional<Journey> currentJourney(String number) {
-        return Optional.ofNullable(entries.get(number)).flatMap(Entry::journey);
+        return Optional.ofNullable(entries.get(number)).flatMap(entry -> entry.current.journey());
+    }
+
+    @Override
+    public Optional<Journey> journey(String number, Instant runStart) {
+        if (findTrain(number).isEmpty()) {
+            return Optional.empty();
+        }
+        return entries.get(number).run(runStart);
+    }
+
+    @Override
+    public List<Instant> runs(String number, Instant from, Instant to) {
+        return findTrain(number).isEmpty() ? List.of() : entries.get(number).mapped().runs(from, to);
     }
 
     @Override
@@ -167,14 +183,14 @@ public final class RailRadarTrainDataProvider implements TrainDataProvider {
     private record Loaded<T>(T value, Instant at) {
     }
 
-    /** Everything held for one train. The lock makes sure simultaneous viewers cause one request, not many. */
+    /** Everything held for one train. */
     private final class Entry {
 
         private final String number;
         private final ReentrantLock lock = new ReentrantLock();
         private volatile Loaded<MappedTrain> mapped;
-        private volatile Journey journey;
-        private volatile Instant refreshAt;
+        private final LiveRun current = new LiveRun(this, null);
+        private final Map<LocalDate, LiveRun> runs = new ConcurrentHashMap<>();
 
         Entry(String number) {
             this.number = number;
@@ -194,13 +210,14 @@ public final class RailRadarTrainDataProvider implements TrainDataProvider {
             return mapped.value();
         }
 
-        Optional<Journey> journey() {
-            if (refreshAt == null) {
-                refresh();
-            } else if (!clock.instant().isBefore(refreshAt)) {
-                executor.execute(this::refresh);
+        /** The run that started then. Uses what's already known if it's the one in progress. */
+        Optional<Journey> run(Instant start) {
+            if (current.isFresh() && current.journey != null && current.journey.scheduledStart().equals(start)) {
+                return Optional.of(current.journey);
             }
-            return Optional.ofNullable(journey);
+            LocalDate today = MappedTrain.runDate(clock.instant());
+            runs.keySet().removeIf(date -> date.isBefore(today.minusDays(KEEP_RUNS_DAYS)));
+            return runs.computeIfAbsent(MappedTrain.runDate(start), date -> new LiveRun(this, date)).journey();
         }
 
         private MappedTrain load() {
@@ -210,20 +227,49 @@ public final class RailRadarTrainDataProvider implements TrainDataProvider {
                 throw new DataSourceException("Unusable timetable for train " + number, e);
             }
         }
+    }
+
+    /** The latest about one run of a train. The lock means simultaneous viewers cause one request, not many. */
+    private final class LiveRun {
+
+        private final Entry train;
+        private final LocalDate date;
+        private final ReentrantLock lock = new ReentrantLock();
+        private volatile Journey journey;
+        private volatile Instant refreshAt;
+
+        /** @param date the day the run started, or null for whichever run is in progress */
+        LiveRun(Entry train, LocalDate date) {
+            this.train = train;
+            this.date = date;
+        }
+
+        boolean isFresh() {
+            return refreshAt != null && clock.instant().isBefore(refreshAt);
+        }
+
+        Optional<Journey> journey() {
+            if (refreshAt == null) {
+                refresh();
+            } else if (!isFresh()) {
+                executor.execute(this::refresh);
+            }
+            return Optional.ofNullable(journey);
+        }
 
         private void refresh() {
             lock.lock();
             try {
-                if (refreshAt != null && clock.instant().isBefore(refreshAt)) {
+                if (isFresh()) {
                     return;
                 }
                 // Set first, so a failing source is retried at the normal pace rather than constantly.
                 refreshAt = clock.instant().plus(refreshPolicy.normal());
-                journey = mapped().journey(api.live(number));
+                journey = train.mapped().journey(api.live(train.number, date));
                 refreshAt = clock.instant().plus(refreshPolicy.nextRefresh(journey, clock.instant()));
             } catch (DataSourceException e) {
                 // Keep the last report. Its age already tells the user how far to trust it.
-                log.log(System.Logger.Level.WARNING, "No live update for train " + number + ": " + e.getMessage());
+                log.log(System.Logger.Level.WARNING, "No live update for train " + train.number + ": " + e.getMessage());
             } finally {
                 lock.unlock();
             }

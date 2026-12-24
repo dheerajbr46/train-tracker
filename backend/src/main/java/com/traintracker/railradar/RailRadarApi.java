@@ -17,7 +17,8 @@ public interface RailRadarApi {
 
     RouteLine route(String number);
 
-    Live live(String number);
+    /** @param date the day the run left its first station, or null for the one in progress */
+    Live live(String number, LocalDate date);
 
     /** Every train running now, in one request. */
     List<MapItem> runningTrains();
@@ -25,7 +26,8 @@ public interface RailRadarApi {
     record Details(TrainInfo train, List<RouteStop> route) {
     }
 
-    record TrainInfo(String number, String name, String type) {
+    /** @param runDays the days it leaves its first station, such as "mon" */
+    record TrainInfo(String number, String name, String type, List<String> runDays) {
     }
 
     /** Times are "HH:mm" in Indian time; days count from 1. Arrival is missing at the origin. */
@@ -50,7 +52,9 @@ public interface RailRadarApi {
                 List<LiveStop> route) {
     }
 
-    record LiveStop(String stationCode, String platform) {
+    /** @param provenance "observed" if the actual times were really seen */
+    record LiveStop(String stationCode, String platform, OffsetDateTime actualArrival,
+                    OffsetDateTime actualDeparture, String provenance) {
     }
 
     /**

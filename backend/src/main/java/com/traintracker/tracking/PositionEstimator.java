@@ -1,5 +1,6 @@
 package com.traintracker.tracking;
 
+import com.traintracker.domain.ActualTimes;
 import com.traintracker.domain.Journey;
 import com.traintracker.domain.Observation;
 import com.traintracker.domain.Stop;
@@ -95,11 +96,20 @@ public final class PositionEstimator {
     }
 
     private static List<StopTime> stopTimes(Journey journey, Duration delay) {
-        Instant start = journey.scheduledStart();
         return journey.train().stops().stream()
-                .map(stop -> new StopTime(stop.code(),
-                        start.plus(stop.arrival()), start.plus(stop.arrival()).plus(delay),
-                        start.plus(stop.departure()), start.plus(stop.departure()).plus(delay), stop.platform()))
+                .map(stop -> stopTime(stop, journey.scheduledStart(), delay, journey.actual().get(stop.code())))
                 .toList();
+    }
+
+    /** What really happened replaces what we would have expected. */
+    private static StopTime stopTime(Stop stop, Instant start, Duration delay, ActualTimes actual) {
+        Instant arrival = start.plus(stop.arrival());
+        Instant departure = start.plus(stop.departure());
+        Instant actualArrival = actual == null ? null : actual.arrival();
+        Instant actualDeparture = actual == null ? null : actual.departure();
+        return new StopTime(stop.code(),
+                arrival, actualArrival == null ? arrival.plus(delay) : actualArrival,
+                departure, actualDeparture == null ? departure.plus(delay) : actualDeparture,
+                stop.platform(), actualArrival != null || actualDeparture != null);
     }
 }
