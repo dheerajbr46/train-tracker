@@ -1,0 +1,55 @@
+# Using real trains
+
+Real positions, timetables and platforms come from [RailRadar](https://railradar.in/docs).
+
+## How many requests it uses
+
+The free plan has 500 requests a month and is for non-commercial use only.
+
+| What happens | Requests |
+|---|---|
+| Loading the list of trains | 1 a day |
+| Opening a train for the first time that day | 2 |
+| Showing the map of all trains | 1 every 5 minutes |
+| Following a train within 10 minutes of a station | 1 every 2 minutes |
+| Following a train between stations | 1 every 5 minutes |
+| Following a train more than 30 minutes from a station | 1 every 10 minutes |
+
+- Everyone watching the same train shares its requests.
+- Trains that stop every few minutes, such as suburban ones, stay at 1 every 5 minutes.
+- After a train arrives, it is only checked every 3 hours, for its next run.
+- The map and an open train stop using requests while the page is in the background. **Saved trips don't:** they are
+  followed from 3 hours before boarding until the destination, for as long as the backend runs. A five-hour journey takes
+  roughly 80 requests.
+- The day's train list and timetables are kept in memory, so restarting the backend loads them again.
+
+Use demo trains while working on screens, and real ones only to check real behaviour.
+
+## Moving to a paid plan
+
+Upgrade the plan, then set shorter times. No code changes are needed.
+
+| Variable | Default |
+|---|---|
+| `RAILRADAR_MAP_REFRESH_EVERY` | `5m` |
+| `RAILRADAR_REFRESH_NEAR` | `2m` |
+| `RAILRADAR_REFRESH_NORMAL` | `5m` |
+| `RAILRADAR_REFRESH_FAR` | `10m` |
+
+RailRadar's terms don't allow building a competing data service without their written agreement, so ask them before launching.
+
+## Still to confirm
+
+RailRadar's documentation leaves these open. If something looks wrong, start here.
+
+- **Distance:** it isn't clear whether `distanceFromOriginKm` is the train's own distance or its last station's.
+  `MappedTrain.journey` assumes the train's own. If trains lag behind between stations, change it there.
+- **Map of all trains:** it uses a feed RailRadar calls "legacy", which could be withdrawn. The meaning of its minute fields is
+  assumed in `RailRadarTrainDataProvider.toMapTrain`. If trains sit at stations instead of moving between them, look there.
+  Without the feed, search and single trains still work.
+- **Platforms:** it isn't stated whether they are expected or confirmed, so the app always says to check the station boards.
+
+## Adding another data source
+
+Implement `TrainDataProvider` and add it to `TrackingConfiguration`. It is asked for each followed train every couple of
+seconds, so it must answer from a cache, as `RailRadarTrainDataProvider` does.
