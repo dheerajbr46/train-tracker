@@ -1,0 +1,26 @@
+spring:
+  application:
+    name: train-tracker
+  threads:
+    virtual:
+      enabled: true
+
+tracker:
+  # demo: made-up trains, free and offline. railradar: real trains, needs RAILRADAR_API_KEY.
+  source: ${TRACKER_SOURCE:demo}
+  # How often each watched train is recalculated and pushed to viewers.
+  push-interval: 2s
+  simulation:
+    # Simulated minutes per real minute. Use 1 for real-life speed.
+    clock-rate: 20
+  railradar:
+    base-url: https://api.railradar.in
+    api-key: ${RAILRADAR_API_KEY:}
+    # Each refresh of a watched train uses one request. The free plan has 500 a month.
+    refresh-every: ${RAILRADAR_REFRESH_EVERY:5m}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,metrics
