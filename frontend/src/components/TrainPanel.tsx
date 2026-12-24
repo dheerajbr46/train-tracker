@@ -1,8 +1,8 @@
-import type { PositionUpdate, TrainDetails } from '../api/trains';
+import type { PositionUpdate, StopTime, TrainDetails } from '../api/trains';
 import { TrainIcon } from '../icons/TrainIcon';
 import { TRAIN_TYPES } from '../icons/trainTypes';
 import { clockTime, delayLabel, duration, haltLabel, trustLabel } from '../tracking/format';
-import { APPROACHING_MS } from '../tracking/stationLabel';
+import { APPROACHING_MS, currentStop } from '../tracking/stationLabel';
 
 interface Props {
   details: TrainDetails;
@@ -29,6 +29,7 @@ function LiveStatus({ details, update, connected }: Props & { update: PositionUp
   const delay = delayLabel(update.delayMs);
   return (
     <>
+      {details.simulated && update.clockRate !== 1 && <p className="demo-clock">Demo time <b>{clockTime(update.asOf)}</b></p>}
       <StationBoard details={details} update={update} />
       <div className="facts">
         <span className={delay.late ? 'delay late' : 'delay'}>{delay.text}</span>
@@ -52,50 +53,26 @@ function LiveStatus({ details, update, connected }: Props & { update: PositionUp
 
 /** The one thing most people open the app for, styled like the yellow name board on a platform. */
 function StationBoard({ details, update }: { details: TrainDetails; update: PositionUpdate }) {
-  const last = details.stops.length - 1;
-  const nextStop = details.stops[update.nextStopIndex]!;
-  const nextTime = update.stops[update.nextStopIndex]!;
+  const index = currentStop(update);
+  const stop = update.stops[index]!;
+  const { caption, countdown, timeLabel, time } = boardText(update, stop);
+  const halt = haltLabel(stop);
+  const arrived = update.status === 'ARRIVED';
+  const platform = arrived ? null : stop.platform;
 
-  let caption = nextTime.expectedArrival - update.asOf <= APPROACHING_MS ? 'Approaching' : 'Next stop';
-  let shown = update.nextStopIndex;
-  let station = nextStop.name;
-  let detail = `${clockTime(nextTime.expectedArrival)}, in ${duration(nextTime.expectedArrival - update.asOf)}`;
-
-  if (update.status === 'NOT_STARTED') {
-    const departure = update.stops[0]!.expectedDeparture;
-    caption = 'Starts from';
-    shown = 0;
-    station = details.stops[0]!.name;
-    detail = `${clockTime(departure)}, in ${duration(departure - update.asOf)}`;
-  } else if (update.status === 'AT_STATION') {
-    const here = update.nextStopIndex - 1;
-    caption = 'Now at';
-    shown = here;
-    station = details.stops[here]!.name;
-    detail = `Leaves about ${clockTime(update.stops[here]!.expectedDeparture)}`;
-  } else if (update.status === 'ARRIVED') {
-    caption = 'Arrived at';
-    shown = last;
-    station = details.stops[last]!.name;
-    detail = `at ${clockTime(update.stops[last]!.expectedArrival)}`;
-  }
-
-  const { platform } = update.stops[shown]!;
-  const halt = haltLabel(update.stops[shown]!);
   return (
     <section>
       <div className="station-board">
         <p>{caption}</p>
-        <h2>{station}</h2>
-        <p className="board-time">{detail}</p>
-        {update.status !== 'ARRIVED' && (platform || halt) && (
-          <dl className="board-facts">
-            {platform && <div><dt>Platform</dt><dd>{platform}</dd></div>}
-            {halt && <div><dt>Stops for</dt><dd>{halt}</dd></div>}
-          </dl>
-        )}
+        <h2>{details.stops[index]!.name}</h2>
+        {countdown && <p className="countdown">{countdown}</p>}
+        <dl className="board-facts">
+          <div><dt>{timeLabel}</dt><dd>{clockTime(time)}</dd></div>
+          {platform && <div><dt>Platform</dt><dd>{platform}</dd></div>}
+          {!arrived && halt && <div><dt>Stops for</dt><dd>{halt}</dd></div>}
+        </dl>
       </div>
-      {update.status !== 'ARRIVED' && platform && (
+      {platform && (
         <p className="platform-warning">
           Platforms can change at the last minute. Check the station boards and announcements.
         </p>
@@ -104,32 +81,59 @@ function StationBoard({ details, update }: { details: TrainDetails; update: Posi
   );
 }
 
+function boardText(update: PositionUpdate, stop: StopTime) {
+  const { status, asOf } = update;
+  if (status === 'ARRIVED') {
+    return { caption: 'Arrived at', countdown: null, timeLabel: 'Arrived', time: stop.expectedArrival };
+  }
+  if (status === 'AT_STATION' || status === 'NOT_STARTED') {
+    const wait = stop.expectedDeparture - asOf;
+    return {
+      caption: status === 'AT_STATION' ? 'Now at' : 'Starts from',
+      countdown: wait < 60_000 ? 'Leaving soon' : `Leaves in ${duration(wait)}`,
+      timeLabel: 'Leaves',
+      time: stop.expectedDeparture,
+    };
+  }
+  const wait = stop.expectedArrival - asOf;
+  return {
+    caption: wait <= APPROACHING_MS ? 'Approaching' : 'Next stop',
+    countdown: wait < 60_000 ? 'Arriving now' : `in ${duration(wait)}`,
+    timeLabel: 'Arrives',
+    time: stop.expectedArrival,
+  };
+}
+
 function StopList({ details, update }: { details: TrainDetails; update: PositionUpdate }) {
   const arrived = update.status === 'ARRIVED';
+  const changed = !arrived && Math.abs(update.delayMs) >= 60_000;
   return (
-    <ol className="stops" aria-label="All stops">
-      {details.stops.map((stop, index) => {
-        const time = update.stops[index]!;
-        const halt = haltLabel(time);
-        const first = index === 0;
-        const passed = arrived || (index < update.nextStopIndex && update.status !== 'NOT_STARTED');
-        const next = !arrived && index === update.nextStopIndex;
-        const scheduled = clockTime(first ? time.scheduledDeparture : time.scheduledArrival);
-        const expected = clockTime(first ? time.expectedDeparture : time.expectedArrival);
-        return (
-          <li key={stop.code} data-state={passed ? 'passed' : next ? 'next' : 'ahead'} aria-current={next ? 'step' : undefined}>
-            <span>
-              {stop.name}
-              {!passed && <small>{[time.platform && `Platform ${time.platform}`, halt && `stops for ${halt}`].filter(Boolean).join(', ')}</small>}
-            </span>
-            <span className="stop-time">
-              {!passed && scheduled !== expected && <s aria-label={`Scheduled ${scheduled}`}>{scheduled}</s>}
-              {/* Real passing times are not recorded yet, so passed stops show the timetable. */}
-              <span>{passed ? scheduled : expected}</span>
-            </span>
-          </li>
-        );
-      })}
-    </ol>
+    <>
+      {changed && <p className="muted">Crossed-out times are the original timetable.</p>}
+      <ol className="stops" aria-label="All stops">
+        {details.stops.map((stop, index) => {
+          const time = update.stops[index]!;
+          const halt = haltLabel(time);
+          const first = index === 0;
+          const passed = arrived || (index < update.nextStopIndex && update.status !== 'NOT_STARTED');
+          const next = !arrived && index === update.nextStopIndex;
+          const scheduled = clockTime(first ? time.scheduledDeparture : time.scheduledArrival);
+          const expected = clockTime(first ? time.expectedDeparture : time.expectedArrival);
+          return (
+            <li key={stop.code} data-state={passed ? 'passed' : next ? 'next' : 'ahead'} aria-current={next ? 'step' : undefined}>
+              <span>
+                {stop.name}
+                {!passed && <small>{[time.platform && `Platform ${time.platform}`, halt && `stops for ${halt}`].filter(Boolean).join(', ')}</small>}
+              </span>
+              <span className="stop-time">
+                {!passed && scheduled !== expected && <s aria-label={`Scheduled ${scheduled}`}>{scheduled}</s>}
+                {/* Real passing times are not recorded yet, so passed stops show the timetable. */}
+                <span>{passed ? scheduled : expected}</span>
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+    </>
   );
 }

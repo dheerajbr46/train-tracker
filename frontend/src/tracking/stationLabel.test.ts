@@ -14,17 +14,17 @@ const at = (minute: number, changes: Partial<PositionUpdate> = {}): PositionUpda
 });
 
 it('keeps to the minutes while the train is far away', () => {
-  expect(stationLabel(at(40), 1, false)).toEqual({ timing: '20 min', detail: null });
+  expect(stationLabel(at(40), 1, false)).toEqual({ timing: 'in 20 min', detail: null });
 });
 
 it('adds platform and halt in the last ten minutes, or when the station is tapped', () => {
   const detail = 'Expected platform 4 · 3 min stop';
-  expect(stationLabel(at(52), 1, false)).toEqual({ timing: '8 min', detail });
-  expect(stationLabel(at(20), 1, true)).toEqual({ timing: '40 min', detail });
+  expect(stationLabel(at(52), 1, false)).toEqual({ timing: 'in 8 min', detail });
+  expect(stationLabel(at(20), 1, true)).toEqual({ timing: 'in 40 min', detail });
 });
 
 it('hides the platform and says "about" when there is no recent signal', () => {
-  expect(stationLabel(at(52, { quality: 'STALE' }), 1, false)).toEqual({ timing: 'about 8 min', detail: '3 min stop' });
+  expect(stationLabel(at(52, { quality: 'STALE' }), 1, false)).toEqual({ timing: 'in about 8 min', detail: '3 min stop' });
 });
 
 it('leaves the platform out when it is unknown', () => {

@@ -34,6 +34,6 @@ export function stationLabel(update: PositionUpdate, index: number, chosen: bool
   if (index < current || update.status === 'ARRIVED') return { timing: 'Already passed', detail: null };
 
   const wait = stop.expectedArrival - update.asOf;
-  const timing = `${unsure ? 'about ' : ''}${duration(wait)}`;
+  const timing = `in ${unsure ? 'about ' : ''}${duration(wait)}`;
   return { timing, detail: chosen || wait <= APPROACHING_MS ? detail : null };
 }
