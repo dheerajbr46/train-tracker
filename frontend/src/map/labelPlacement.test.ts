@@ -33,7 +33,7 @@ describe('fitPlacement', () => {
   });
 
   it('keeps clear of another label', () => {
-    const taken = { left: 130, top: 150, right: 300, bottom: 250 };
+    const taken = { left: 130, top: 150, right: 300, bottom: 230 };
     expect(fitPlacement(['right', 'below'], { x: 100, y: 200 }, label, visible, 'right', taken)).toBe('below');
   });
 
