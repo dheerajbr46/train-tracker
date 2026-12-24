@@ -1,4 +1,4 @@
-import { trainIconSvg } from './trainIcon';
+import { trainIconSvg } from './iconSvg';
 import type { TrainType } from './trainTypes';
 
 export function TrainIcon({ type }: { type: TrainType }) {

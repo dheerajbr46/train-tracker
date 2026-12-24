@@ -1,5 +1,5 @@
 import type { PositionUpdate, TrainDetails } from '../api/trains';
-import { trainIconSvg } from '../icons/trainIcon';
+import { trainIconSvg } from '../icons/iconSvg';
 import { TrainMotion } from '../tracking/trainMotion';
 import { RouteLine } from './routeLine';
 import { StationLabels } from './stationLabels';

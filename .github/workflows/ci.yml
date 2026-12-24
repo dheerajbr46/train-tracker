@@ -6,6 +6,15 @@ on:
 permissions:
   contents: read
 jobs:
+  file-names:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # macOS and Windows treat a.ts and A.tsx as the same import, so such pairs only break there.
+      - name: Check that no two files differ only by upper and lower case
+        run: |
+          clashes=$(git ls-files | sed -E 's/\.[^./]+$//' | sort -u | sort -f | uniq -di)
+          if [ -n "$clashes" ]; then echo "Rename one of each pair: $clashes"; exit 1; fi
   backend:
     runs-on: ubuntu-latest
     steps:

@@ -1,5 +1,5 @@
 import type { LatLng, MapTrain } from '../api/trains';
-import { trainIconSvg } from '../icons/trainIcon';
+import { trainIconSvg } from '../icons/iconSvg';
 
 /** Further than any train moves between updates, so the marker should jump rather than slide. */
 const JUMP_DEGREES = 0.5;

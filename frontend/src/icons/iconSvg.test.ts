@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { trainIconSvg } from './trainIcon';
+import { trainIconSvg } from './iconSvg';
 import { TRAIN_TYPES, type TrainType } from './trainTypes';
 
 const types = Object.keys(TRAIN_TYPES) as TrainType[];
