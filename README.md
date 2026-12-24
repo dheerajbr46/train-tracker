@@ -42,17 +42,24 @@ It is also a place to practise good engineering: starting small, keeping the des
 
 ## Status
 
-Early version. It runs on **made-up demo trains** by default, so anyone can try it without a railway data key.
+**Phase 1 is complete:** real trains on a real map. It starts with **made-up demo trains**, so anyone can try it without a
+railway data key.
 
 | Part | State |
 |---|---|
 | Demo trains, map screens, search, icons, labels | Built and tested |
 | Position and delay logic | Built, with unit tests |
 | Google Maps | Works with a real key, on demo trains |
-| Real trains through RailRadar | Built from their documentation. Not yet tried with live data |
+| Real trains through RailRadar | Working. Accuracy against the official enquiry service is still to be measured |
 | Watchlist and alerts | Planned |
 
 ## Demo
+
+A real train, 20704 Yesvantpur to Kacheguda Vande Bharat, followed on 24 December 2026:
+
+![A Vande Bharat near Mahbubnagar on Google Maps, 15 minutes late, with its next stop, platform and halt time](docs/real-train.jpg)
+
+The pictures below use demo trains, and were taken before the station board got labels for each time.
 
 | All running trains | Next station, with platform and halt |
 |---|---|
@@ -60,10 +67,10 @@ Early version. It runs on **made-up demo trains** by default, so anyone can try 
 
 <img src="docs/station-label-phone.png" width="300" alt="The app on a phone, following a train that is five minutes from Jangaon">
 
-**[Watch the walkthrough](docs/walkthrough.mp4)** (1 min 47 s, no sound). It was recorded before the map of all trains and the
-station labels were added.
+**[Watch the walkthrough](docs/walkthrough.mp4)** (1 min 47 s, no sound). It is from an early version,
+before the map of all trains, station labels and train card.
 
-Everything shown is demo data on a plain placeholder background. With a Google Maps key, the real map appears instead.
+These use a plain placeholder background. With a Google Maps key, the real map appears instead.
 
 Every kind of train has its own icon:
 
@@ -113,7 +120,7 @@ Stay on demo data while working on screens, and switch to real data only to chec
 **Going live:** upgrade the RailRadar plan and set `RAILRADAR_REFRESH_EVERY` lower, for example `60s`. No code changes.
 The day's cache is in memory, so each backend restart loads it again.
 
-**Check with your first real train:** the RailRadar docs don't say whether `distanceFromOriginKm` is the train's own distance
+**Still to confirm with real trains:** the RailRadar docs don't say whether `distanceFromOriginKm` is the train's own distance
 or its last station's. `MappedTrain.journey` assumes the train's own. If trains lag behind between stations, change it there.
 
 **Also check the map of all trains.** It uses a RailRadar feed they call "legacy", so it could be withdrawn. Its docs don't
@@ -187,7 +194,7 @@ seconds, so it must answer from a cache, as `RailRadarTrainDataProvider` does.
 
 ## Roadmap
 
-1. **Try it with real trains** and compare the results with the official enquiry service.
+1. **Measure accuracy:** compare predicted and actual arrivals for 5 to 10 trains with the official enquiry service.
 2. **Watchlist and boarding alerts**, described below.
 3. **Leave-by reminders:** when to set off for the station, based on where the train is.
 4. **Missed train help:** later stations where you could still catch it, and other ways to travel.
