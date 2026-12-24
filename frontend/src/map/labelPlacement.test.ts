@@ -32,6 +32,11 @@ describe('fitPlacement', () => {
     expect(fitPlacement(['right', 'left'], { x: 197, y: 200 }, { width: 150, height: 60 }, visible, 'left')).toBe('left');
   });
 
+  it('keeps clear of another label', () => {
+    const taken = { left: 130, top: 150, right: 300, bottom: 250 };
+    expect(fitPlacement(['right', 'below'], { x: 100, y: 200 }, label, visible, 'right', taken)).toBe('below');
+  });
+
   it('falls back to the best side when nothing fits', () => {
     expect(fitPlacement(['above', 'right'], { x: -500, y: 0 }, label, visible)).toBe('above');
   });

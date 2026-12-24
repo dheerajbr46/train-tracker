@@ -50,6 +50,8 @@ export function rankPlacements(trackBearings: number[]): Placement[] {
 /**
  * The first side where the whole label is visible. The side in use is kept while it still fits, so the
  * label doesn't jump about as the map moves.
+ *
+ * @param taken where another label already is
  */
 export function fitPlacement(
   ranked: Placement[],
@@ -57,14 +59,19 @@ export function fitPlacement(
   label: { width: number; height: number },
   visible: Box,
   inUse?: Placement,
+  taken?: Box,
 ): Placement {
   const fits = (placement: Placement) => {
     const box = labelBox(placement, station, label);
-    return box.left >= visible.left && box.right <= visible.right && box.top >= visible.top && box.bottom <= visible.bottom;
+    const inView =
+      box.left >= visible.left && box.right <= visible.right && box.top >= visible.top && box.bottom <= visible.bottom;
+    return inView && !(taken && overlap(box, taken));
   };
   if (inUse && fits(inUse)) return inUse;
   return ranked.find(fits) ?? ranked[0]!;
 }
+
+const overlap = (a: Box, b: Box) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 
 function labelBox(placement: Placement, { x, y }: { x: number; y: number }, { width, height }: { width: number; height: number }): Box {
   const left = { above: x - width / 2, below: x - width / 2, right: x + LABEL_GAP, left: x - LABEL_GAP - width }[placement];

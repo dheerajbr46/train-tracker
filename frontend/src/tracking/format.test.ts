@@ -3,7 +3,7 @@ import { delayLabel, duration, haltLabel } from './format';
 
 const MINUTE = 60_000;
 const stop = (halt: number) => ({
-  scheduledArrival: 0, expectedArrival: 0, scheduledDeparture: halt * MINUTE, expectedDeparture: halt * MINUTE, platform: '1',
+  scheduledArrival: 0, expectedArrival: 0, scheduledDeparture: halt * MINUTE, expectedDeparture: halt * MINUTE, platform: '1', recorded: false,
 });
 
 it('shows how long a train halts, but not where it starts or ends', () => {

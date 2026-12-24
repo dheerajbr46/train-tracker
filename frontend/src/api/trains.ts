@@ -1,4 +1,5 @@
 import type { TrainType } from '../icons/trainTypes';
+import { getJson } from './http';
 
 export interface LatLng {
   lat: number;
@@ -30,6 +31,8 @@ export interface StopTime {
   expectedDeparture: number;
   /** Expected platform. It can change until the train arrives. */
   platform: string | null;
+  /** True if the expected times above are what really happened. */
+  recorded: boolean;
 }
 
 /** The visible part of the map. */
@@ -69,14 +72,8 @@ export interface PositionUpdate {
   stops: StopTime[];
 }
 
-async function getJson<T>(url: string, signal: AbortSignal): Promise<T> {
-  const response = await fetch(url, { signal });
-  if (!response.ok) throw new Error(`Request failed with ${response.status}`);
-  return (await response.json()) as T;
-}
-
 export function searchTrains(query: string, signal: AbortSignal): Promise<TrainSummary[]> {
-  return getJson(`/api/trains?q=${encodeURIComponent(query)}`, signal);
+  return getJson(`/api/trains?q=${encodeURIComponent(query)}`, { signal });
 }
 
 export function fetchMapTrains(area: Area, signal: AbortSignal): Promise<MapView> {
@@ -87,11 +84,11 @@ export function fetchMapTrains(area: Area, signal: AbortSignal): Promise<MapView
     north: (Math.ceil(area.north * 100) / 100).toString(),
     east: (Math.ceil(area.east * 100) / 100).toString(),
   });
-  return getJson(`/api/trains/map?${query}`, signal);
+  return getJson(`/api/trains/map?${query}`, { signal });
 }
 
 export function fetchTrain(number: string, signal: AbortSignal): Promise<TrainDetails> {
-  return getJson(`/api/trains/${encodeURIComponent(number)}`, signal);
+  return getJson(`/api/trains/${encodeURIComponent(number)}`, { signal });
 }
 
 const RETRY_MS = 3_000;

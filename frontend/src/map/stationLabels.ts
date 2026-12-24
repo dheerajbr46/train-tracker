@@ -1,6 +1,6 @@
 import type { PositionUpdate, TrainDetails } from '../api/trains';
 import { currentStop, stationLabel } from '../tracking/stationLabel';
-import { fitPlacement, LABEL_GAP, rankPlacements, visibleMap, type Placement } from './labelPlacement';
+import { fitPlacement, LABEL_GAP, rankPlacements, visibleMap, type Box, type Placement } from './labelPlacement';
 import type { RouteLine } from './routeLine';
 
 /** How far from a station to look when judging which way its track runs. */
@@ -50,6 +50,13 @@ export class StationLabels {
     this.idle = map.addListener('idle', () => this.draw());
   }
 
+  /** Labels a station that matters to the traveller, such as the one where they board. */
+  pin(code: string | null): void {
+    const index = this.stops.findIndex((stop) => stop.code === code);
+    this.chosenIndex = index < 0 ? null : index;
+    this.draw();
+  }
+
   update(update: PositionUpdate): void {
     this.latest = update;
     this.draw();
@@ -65,16 +72,17 @@ export class StationLabels {
   private draw(): void {
     if (!this.latest) return;
     const current = currentStop(this.latest);
-    this.show(this.current, current, this.chosenIndex === current);
+    const taken = this.show(this.current, current, this.chosenIndex === current);
     if (this.chosenIndex === null || this.chosenIndex === current) this.chosen.hide();
-    else this.show(this.chosen, this.chosenIndex, true);
+    else this.show(this.chosen, this.chosenIndex, true, taken);
   }
 
-  private show(label: Label, index: number, chosen: boolean): void {
+  /** @returns where the label ended up */
+  private show(label: Label, index: number, chosen: boolean, taken?: Box): Box {
     const stop = this.stops[index]!;
     const { timing, detail } = stationLabel(this.latest!, index, chosen);
     label.show(this.map, stop.location, { name: stop.name, timing, detail });
-    label.place(this.placements[index]!, this.dotElements[index]!, this.map.getDiv());
+    return label.place(this.placements[index]!, this.dotElements[index]!, this.map.getDiv(), taken);
   }
 }
 
@@ -104,7 +112,7 @@ class Label {
     if (!this.marker.map) this.marker.map = map;
   }
 
-  place(ranked: Placement[], station: HTMLElement, mapDiv: HTMLElement): void {
+  place(ranked: Placement[], station: HTMLElement, mapDiv: HTMLElement, taken?: Box): Box {
     const dot = station.getBoundingClientRect();
     const inUse = station === this.station ? (this.content.dataset.placement as Placement | undefined) : undefined;
     this.station = station;
@@ -114,7 +122,9 @@ class Label {
       { width: this.content.offsetWidth, height: this.content.offsetHeight },
       visibleMap(mapDiv),
       inUse,
+      taken,
     );
+    return this.content.getBoundingClientRect();
   }
 
   hide(): void {

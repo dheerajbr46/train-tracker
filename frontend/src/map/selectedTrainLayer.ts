@@ -69,6 +69,10 @@ export class SelectedTrainLayer {
     this.card.update(update, this.line.headingAt(this.shownKm));
   }
 
+  pin(stationCode: string | null): void {
+    this.stations.pin(stationCode);
+  }
+
   destroy(): void {
     cancelAnimationFrame(this.frame);
     [...this.shapes, this.covered].forEach((shape) => shape.setMap(null));

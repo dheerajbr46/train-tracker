@@ -15,6 +15,8 @@ interface Props {
   update: PositionUpdate | null;
   trains: MapTrain[];
   userPosition: LatLng | null;
+  /** Code of a station to label on the chosen train's route. */
+  pinnedStation: string | null;
   following: boolean;
   onFollowingChange: (following: boolean) => void;
   onAreaChange: (area: Area) => void;
@@ -22,7 +24,7 @@ interface Props {
 }
 
 export function TrainMap(props: Props) {
-  const { selected, details, update, trains, userPosition, following, onFollowingChange, onAreaChange, onSelect } = props;
+  const { selected, details, update, trains, userPosition, pinnedStation, following, onFollowingChange, onAreaChange, onSelect } = props;
   const clockRate = update?.clockRate ?? 1;
   const container = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<google.maps.Map | null>(null);
@@ -89,6 +91,8 @@ export function TrainMap(props: Props) {
       selectedLayer.current = null;
     };
   }, [map, details]);
+
+  useEffect(() => selectedLayer.current?.pin(pinnedStation), [map, details, pinnedStation]);
 
   useEffect(() => {
     if (update) selectedLayer.current?.update(update);

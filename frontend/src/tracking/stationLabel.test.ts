@@ -5,7 +5,7 @@ import { currentStop, stationLabel } from './stationLabel';
 const MINUTE = 60_000;
 const stop = (arrival: number, departure: number, platform: string | null = '4') => ({
   scheduledArrival: arrival * MINUTE, expectedArrival: arrival * MINUTE,
-  scheduledDeparture: departure * MINUTE, expectedDeparture: departure * MINUTE, platform,
+  scheduledDeparture: departure * MINUTE, expectedDeparture: departure * MINUTE, platform, recorded: false,
 });
 
 const at = (minute: number, changes: Partial<PositionUpdate> = {}): PositionUpdate => ({

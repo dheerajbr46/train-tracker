@@ -37,6 +37,9 @@ It is also a place to practise good engineering: starting small, keeping the des
 - **Station details:** time, expected platform and halt for each stop ahead, with a reminder to check the station boards.
 - **Train card:** tap the train itself for its name, route, speed and delay, in a card that moves along with it.
 - **Labels on the map:** the next station is labelled as the train approaches. Tap any other station to see its details.
+- **My trips:** save the train you're taking with your boarding and destination stations. The app counts down to your station,
+  then to your destination, and moves the trip to your history with the real times.
+- **On your phone:** add it to the home screen on iPhone or Android and it opens like an app.
 - **Honest positions:** each one is marked live, estimated or without recent signal, and shows how old the last report is.
 - **Search** by train number, name or station, with a link you can share for each train.
 - **Phone, desktop and dark mode.**
@@ -52,7 +55,8 @@ railway data key.
 | Position and delay logic | Built, with unit tests |
 | Google Maps | Working, with a real key |
 | Real trains through RailRadar | Working. Accuracy against the official enquiry service is still to be measured |
-| Watchlist and alerts | Planned |
+| My trips: stages and history | Built and tested on demo trains. Real trains still to be tried |
+| Alerts | Planned |
 
 ## Demo
 
@@ -137,6 +141,27 @@ instead of moving between them, that is the place to look. If the feed goes away
 
 Tests: `mvn verify` in `backend`, `npm test` in `frontend`.
 
+## My trips
+
+Open a train and choose **Add to my trips**. A trip then moves through these stages by itself, even with the app closed:
+
+**upcoming → on the way to you → at your station → on board → past trips**
+
+- **Following starts 3 hours before you board** and ends at your destination. With real trains it costs up to about 10 requests
+  an hour, so a five-hour journey takes roughly 80 of the free plan's 500.
+- **History only keeps times that were really reported.** If an arrival was never reported, it says so.
+- **There are no accounts yet.** Each browser has its own secret key, so trips saved on your phone don't show on your laptop.
+  Clearing the browser's data loses access to them.
+- **The backend has to be running** for trips to be followed. On a laptop, that means awake with the backend started.
+
+Trips are stored in `backend/data`, with nothing to install. To host the app, use PostgreSQL by setting `TRIPS_DB_URL`
+(such as `jdbc:postgresql://host:5432/trips`), `TRIPS_DB_USER` and `TRIPS_DB_PASSWORD`.
+
+## Try it on your phone
+
+With your phone and computer on the same Wi-Fi, start the frontend with `npm run dev -- --host` and open the "Network" address
+it prints. Location and adding it as a full app need `https`, so those only work once it is hosted.
+
 ## How it works
 
 ```
@@ -166,6 +191,7 @@ are added in the last 10 minutes, and the platform is hidden when there has been
 | `backend/.../tracking` | Position estimates, and the `TrainDataProvider` interface. Plain Java |
 | `backend/.../simulation` | The demo data source |
 | `backend/.../railradar` | The real data source |
+| `backend/.../trips` | Saved trips: stages, history and storage |
 | `backend/.../api` | REST and live stream |
 | `frontend/src/map` | Everything that touches Google Maps |
 | `frontend/src/icons` | One icon per train type. Colours and codes are in `trainTypes.ts` |
@@ -183,6 +209,9 @@ are added in the last 10 minutes, and the platform is hidden when there has been
 | Server-sent events for one train, polling for the map | A followed train needs a steady stream. A map of many trains only needs a refresh every few seconds |
 | Each train is fetched once, however many people watch it | Data requests are limited and cost money |
 | Google Maps | Familiar to nearly everyone, with stations and roads already in place |
+| Trips are followed on the server | They have to progress while the phone is locked or the app is closed |
+| A random key instead of accounts, stored only as a hash | Private trips without a sign-up. Accounts can come when people need the same trips on two devices |
+| A file database by default, PostgreSQL for hosting | Anyone can run it without setup. The tests run on both |
 | Location stays in the browser | The server doesn't need to know where anyone is, only which part of the map is on screen |
 
 **Built with:** Java 21, Spring Boot, React, TypeScript, Vite and Google Maps.
@@ -195,7 +224,8 @@ seconds, so it must answer from a cache, as `RailRadarTrainDataProvider` does.
 ## Known limits
 
 - Delays are assumed to stay the same. The app does not predict recovery.
-- Passed stops show scheduled times, because actual times are not stored yet.
+- Passed stops show the real time when it was reported, and the timetable otherwise.
+- A cancelled train isn't recognised yet. Its trip closes 3 hours after it should have arrived.
 - Live viewers are held in memory, so this runs as a single server.
 - With RailRadar, search covers train numbers and names but not stations, to save requests.
 - A train with an unrecognised type gets a plain grey icon.
@@ -203,23 +233,12 @@ seconds, so it must answer from a cache, as `RailRadarTrainDataProvider` does.
 ## Roadmap
 
 1. **Measure accuracy:** compare predicted and actual arrivals for 5 to 10 trains with the official enquiry service.
-2. **Watchlist and boarding alerts**, described below.
-3. **Leave-by reminders:** when to set off for the station, based on where the train is.
-4. **Missed train help:** later stations where you could still catch it, and other ways to travel.
-5. **Trip history** for the journeys you have made.
-6. **More kinds of transport**, such as city buses and flights, once trains work well.
-
-### Next: watchlist
-
-Save a train for a future date, with an optional boarding station, and get updates such as "left Warangal",
-"approaching Khammam" and "20 minutes from your station, platform 2".
-
-- **Events, not positions:** a background job compares each new position with the last one and emits "left", "approaching"
-  and "platform changed" once each. The boarding station only decides which events matter and when.
-- **Storage:** this is the first feature that needs a database (PostgreSQL), for saved trips and sent alerts.
-- **Notifications:** web push needs each person's permission, and on iPhone the app must first be added to the home screen.
-- **Request budget:** tracking one 8-hour journey every 5 minutes takes about 96 requests, so start checking only
-  shortly before the train is due at the boarding station.
+2. **Alerts for saved trips** on iPhone and Android: running late, approaching your station, platform changed, destination soon.
+3. **Hosting it**, so it works away from home and can be installed as an app.
+4. **A proper history page:** distance, hours on trains and how late they were.
+5. **Leave-by reminders:** when to set off for the station, based on where the train is.
+6. **Missed train help:** later stations where you could still catch it, and other ways to travel.
+7. **More kinds of transport**, such as city buses and flights, once trains work well.
 
 ## Data and affiliation
 

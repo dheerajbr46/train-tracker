@@ -1,0 +1,28 @@
+{
+  "name": "Train tracker",
+  "short_name": "Trains",
+  "description": "Follow Indian trains on the map, and your own trips from boarding to arrival.",
+  "start_url": "/?view=trips",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#1b1f24",
+  "theme_color": "#f7c600",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

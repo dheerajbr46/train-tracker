@@ -1,16 +1,24 @@
+import { useState } from 'react';
 import type { PositionUpdate, StopTime, TrainDetails } from '../api/trains';
+import type { Trip } from '../api/trips';
 import { TrainIcon } from '../icons/TrainIcon';
 import { TRAIN_TYPES } from '../icons/trainTypes';
 import { clockTime, delayLabel, duration, haltLabel, trustLabel } from '../tracking/format';
 import { APPROACHING_MS, currentStop } from '../tracking/stationLabel';
+import { AddTrip } from './AddTrip';
 
 interface Props {
   details: TrainDetails;
   update: PositionUpdate | null;
   connected: boolean;
+  /** The traveller's own trip on this train, if they saved one. */
+  trip: Trip | null;
+  onTripSaved: () => void;
 }
 
-export function TrainPanel({ details, update, connected }: Props) {
+export function TrainPanel(props: Props) {
+  const { details, update, trip, onTripSaved } = props;
+  const [adding, setAdding] = useState(false);
   return (
     <>
       <header className="panel-header">
@@ -20,12 +28,17 @@ export function TrainPanel({ details, update, connected }: Props) {
           <p className="muted">{details.number}, {TRAIN_TYPES[details.type].label}</p>
         </div>
       </header>
-      {update ? <LiveStatus details={details} update={update} connected={connected} /> : <p className="muted">Waiting for a position. This train may not be running right now.</p>}
+      {adding ? (
+        <AddTrip train={details} onSaved={onTripSaved} onCancel={() => setAdding(false)} />
+      ) : (
+        !trip && <button className="add-trip-button" onClick={() => setAdding(true)}>Add to my trips</button>
+      )}
+      {update ? <LiveStatus {...props} update={update} /> : <p className="muted">Waiting for a position. This train may not be running right now.</p>}
     </>
   );
 }
 
-function LiveStatus({ details, update, connected }: Props & { update: PositionUpdate }) {
+function LiveStatus({ details, update, connected, trip }: Props & { update: PositionUpdate }) {
   const delay = delayLabel(update.delayMs);
   return (
     <>
@@ -40,7 +53,7 @@ function LiveStatus({ details, update, connected }: Props & { update: PositionUp
           {connected ? trustLabel(update) : 'Connection lost, reconnecting…'}
         </p>
       )}
-      <StopList details={details} update={update} />
+      <StopList details={details} update={update} trip={trip} />
       {details.simulated && (
         <p className="muted">
           Demo data: this train, its times and its route line are made up.
@@ -104,7 +117,7 @@ function boardText(update: PositionUpdate, stop: StopTime) {
   };
 }
 
-function StopList({ details, update }: { details: TrainDetails; update: PositionUpdate }) {
+function StopList({ details, update, trip }: { details: TrainDetails; update: PositionUpdate; trip: Trip | null }) {
   const arrived = update.status === 'ARRIVED';
   const changed = !arrived && Math.abs(update.delayMs) >= 60_000;
   return (
@@ -116,6 +129,8 @@ function StopList({ details, update }: { details: TrainDetails; update: Position
           const halt = haltLabel(time);
           const first = index === 0;
           const passed = arrived || (index < update.nextStopIndex && update.status !== 'NOT_STARTED');
+          // Without a recorded time, a passed stop can only show the timetable.
+          const known = !passed || time.recorded;
           const next = !arrived && index === update.nextStopIndex;
           const scheduled = clockTime(first ? time.scheduledDeparture : time.scheduledArrival);
           const expected = clockTime(first ? time.expectedDeparture : time.expectedArrival);
@@ -123,12 +138,13 @@ function StopList({ details, update }: { details: TrainDetails; update: Position
             <li key={stop.code} data-state={passed ? 'passed' : next ? 'next' : 'ahead'} aria-current={next ? 'step' : undefined}>
               <span>
                 {stop.name}
+                {stop.code === trip?.boarding.code && <b className="my-stop">You board here</b>}
+                {stop.code === trip?.destination.code && <b className="my-stop">You get off here</b>}
                 {!passed && <small>{[time.platform && `Platform ${time.platform}`, halt && `stops for ${halt}`].filter(Boolean).join(', ')}</small>}
               </span>
               <span className="stop-time">
-                {!passed && scheduled !== expected && <s aria-label={`Scheduled ${scheduled}`}>{scheduled}</s>}
-                {/* Real passing times are not recorded yet, so passed stops show the timetable. */}
-                <span>{passed ? scheduled : expected}</span>
+                {known && scheduled !== expected && <s aria-label={`Scheduled ${scheduled}`}>{scheduled}</s>}
+                <span>{known ? expected : scheduled}</span>
               </span>
             </li>
           );
