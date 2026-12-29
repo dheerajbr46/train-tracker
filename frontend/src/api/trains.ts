@@ -74,6 +74,33 @@ export interface PositionUpdate {
   stops: StopTime[];
 }
 
+/** The train that likely becomes this one. All times are epoch milliseconds. */
+export interface LateStart {
+  number: string;
+  name: string;
+  type: TrainType;
+  from: string;
+  station: string;
+  scheduledArrival: number;
+  expectedArrival: number;
+  arrived: boolean;
+  nextStation: string | null;
+  quality: PositionUpdate['quality'];
+  scheduledStart: number;
+  likelyStart: number;
+}
+
+export interface UsualDelays {
+  stations: { code: string; name: string; minutes: number }[];
+  punctualPercent: number | null;
+}
+
+export const fetchIncoming = (number: string, signal: AbortSignal) =>
+  getJson<LateStart>(`/api/trains/${encodeURIComponent(number)}/incoming`, { signal });
+
+export const fetchUsualDelays = (number: string) =>
+  getJson<UsualDelays>(`/api/trains/${encodeURIComponent(number)}/usual-delays`);
+
 export function searchTrains(query: string, signal: AbortSignal): Promise<TrainSummary[]> {
   return getJson(`/api/trains?q=${encodeURIComponent(query)}`, { signal });
 }

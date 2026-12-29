@@ -66,13 +66,12 @@ public final class AlertRules {
         String station = trip.boarding().name();
         boolean trusted = progress.quality() != Quality.STALE;
         Duration late = Duration.between(trip.scheduledDeparture(), progress.expectedDeparture());
-        if (trusted && late.compareTo(REFUND_FROM) >= 0) {
+        if (trusted && late.compareTo(REFUND_FROM) > 0) {
             add(alerts, alert(trip, "refund", Kind.REFUND, trip.trainName() + " is " + words(late) + " late",
                     "If you decide not to travel, you can get the full fare back. File a TDR on IRCTC before the train "
-                            + "leaves " + station + ", expected at " + time(progress.expectedDeparture()) + ".", now), told);
+                            + "leaves " + station + ". " + departure(trip, progress), now), told);
         } else if (trusted) {
-            late(alerts, trip, "late-", late, "Now expected to leave " + station + " at "
-                    + time(progress.expectedDeparture()) + ".", told, now);
+            late(alerts, trip, "late-", late, departure(trip, progress), told, now);
         }
         String platform = progress.boardingPlatform();
         if (platform != null && trip.announcedPlatform() != null && !platform.equals(trip.announcedPlatform())) {
@@ -93,6 +92,12 @@ public final class AlertRules {
                     trip.trainName() + ", expected at " + time(progress.expectedAtBoarding()) + platformText(platform)
                             + ". Platforms can change.", now), told);
         }
+    }
+
+    /** While the train still waits where it starts, any time would be made up. */
+    private static String departure(Trip trip, TripProgress progress) {
+        return trip.stage() == TripStage.UPCOMING ? "It hasn't left its first station yet."
+                : "Now expected to leave " + trip.boarding().name() + " at " + time(progress.expectedDeparture()) + ".";
     }
 
     private static void onBoard(List<Alert> alerts, Trip trip, TripProgress progress, Set<String> told, Instant now) {
@@ -125,7 +130,9 @@ public final class AlertRules {
                 trip.trainName() + " will probably start late",
                 "The train that likely becomes yours is running " + words(Duration.between(lateStart.scheduledArrival(),
                         lateStart.expectedArrival())) + " late. Yours may leave " + lateStart.station() + " around "
-                        + time(lateStart.likelyStart()) + ". This can still change, so check before you wait at home.", now)));
+                        + time(lateStart.likelyStart()) + ". This can still change, so keep checking."
+                        + (late.compareTo(REFUND_FROM) > 0 ? " If it's over 3 hours late and you don't go, the fare is refunded." : ""),
+                now)));
     }
 
     private static Alert disruption(Trip trip, Disruption disruption, Instant now) {

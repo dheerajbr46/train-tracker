@@ -20,6 +20,7 @@ public class StationService {
     private static final int MAX_RESULTS = 8;
     /** Trains that left a moment ago are still useful to somebody running for one. */
     private static final Duration KEEP_DEPARTED = Duration.ofMinutes(15);
+    private static final Duration EARLIER_IS_FINE = Duration.ofHours(3);
     private static final Duration LOOK_AHEAD = Duration.ofHours(24);
 
     private final TrainDataProvider provider;
@@ -61,16 +62,23 @@ public class StationService {
                 .filter(entry -> entry.expected() != null)
                 .filter(entry -> entry.status() != BoardEntry.Status.DEPARTED
                         || entry.expectedDeparture() != null && entry.expectedDeparture().isAfter(oldest))
+                .filter(entry -> entry.expectedDeparture() != null || entry.expectedArrival().isAfter(oldest))
                 .sorted(Comparator.comparing(BoardEntry::expected))
                 .toList();
     }
 
-    /** Trains still to come in the next 24 hours, soonest arrival first. Those that are cancelled are left out. */
-    public List<Option> trainsBetween(String from, String to) {
+    /**
+     * Trains that can still be caught, soonest arrival first. Those that are cancelled are left out.
+     *
+     * @param around when the traveller wanted to leave. Trains from a few hours before that are offered too.
+     */
+    public List<Option> trainsBetween(String from, String to, Instant around) {
         Instant now = now();
-        return provider.trainsBetween(from, to).stream()
+        Instant earliest = around.minus(EARLIER_IS_FINE);
+        Instant after = earliest.isAfter(now) ? earliest : now;
+        return provider.trainsBetween(from, to, after).stream()
                 .filter(train -> !train.cancelled())
-                .filter(train -> leaves(train).isAfter(now) && train.departure().isBefore(now.plus(LOOK_AHEAD)))
+                .filter(train -> leaves(train).isAfter(after) && train.departure().isBefore(after.plus(LOOK_AHEAD)))
                 .sorted(Comparator.comparing((Connection train) -> train.arrival().plus(delay(train))))
                 .map(train -> new Option(train, fares.cheapest(train.type(), train.km())))
                 .toList();

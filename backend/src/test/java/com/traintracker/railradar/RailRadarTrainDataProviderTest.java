@@ -113,7 +113,7 @@ class RailRadarTrainDataProviderTest {
 
     @Test
     void findsTrainsBetweenStationsTodayAndTomorrow() {
-        List<Connection> trains = provider.trainsBetween("A", "C");
+        List<Connection> trains = provider.trainsBetween("A", "C", clock.now);
 
         // The 23:00 has left by now, but might still be standing there.
         assertEquals(Instant.parse("2026-01-01T17:30:00Z"), trains.getFirst().departure().minus(Duration.ofDays(1)));

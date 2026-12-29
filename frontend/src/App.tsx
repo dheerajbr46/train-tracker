@@ -7,7 +7,9 @@ import { MapFilter } from './components/MapFilter';
 import { MyTrips } from './components/MyTrips';
 import { NearbyTrains } from './components/NearbyTrains';
 import { ReplayBar } from './components/ReplayBar';
+import { SharedTrip } from './components/SharedTrip';
 import { Sheet, type SheetSize } from './components/Sheet';
+import { StationPage } from './components/StationPage';
 import { TrainPanel } from './components/TrainPanel';
 import { TrainSearch } from './components/TrainSearch';
 import { ReplayFrames } from './explore/replayFrames';
@@ -17,11 +19,16 @@ import { useLocation } from './location/useLocation';
 import { TrainMap } from './map/TrainMap';
 import { useMapTrains } from './tracking/useMapTrains';
 import { useTrain } from './tracking/useTrain';
+import { isPast } from './trips/tripText';
+import { useSharedTrip } from './trips/useSharedTrip';
 import { useTrips } from './trips/useTrips';
 
 interface Page {
-  train: string | null;
   tab: Tab;
+  train?: string | null;
+  station?: string | null;
+  /** Secret part of a link to somebody's trip. */
+  shared?: string | null;
 }
 
 type Tab = 'trains' | 'explore' | 'trips';
@@ -34,19 +41,26 @@ const TABS: { id: Tab; label: string }[] = [
 function pageInUrl(): Page {
   const query = new URLSearchParams(window.location.search);
   const view = query.get('view');
-  return { train: query.get('train'), tab: TABS.find((tab) => tab.id === view)?.id ?? 'trains' };
+  return { train: query.get('train'), station: query.get('station'), shared: query.get('shared'), tab: TABS.find((tab) => tab.id === view)?.id ?? 'trains' };
 }
 
-function urlOf({ train, tab }: Page): string {
+function urlOf({ train, station, shared, tab }: Page): string {
   if (train) return `?train=${encodeURIComponent(train)}`;
+  if (station) return `?station=${encodeURIComponent(station)}`;
+  if (shared) return `?shared=${encodeURIComponent(shared)}`;
   return tab === 'trains' ? window.location.pathname : `?view=${tab}`;
 }
 
 export function App() {
   const [page, setPage] = useState(pageInUrl);
-  const { train: number, tab } = page;
-  /** Where the back button of a train leads. */
-  const [cameFrom, setCameFrom] = useState<Tab>(tab);
+  const { station, tab } = page;
+  const shared = useSharedTrip(page.shared ?? null);
+  const sharedTrip = shared.trips?.trips[0] ?? null;
+  /** The train on the map: the one that was opened, or the one somebody shared. */
+  const number = page.train ?? (sharedTrip?.live && sharedTrip.stage !== 'UPCOMING' ? sharedTrip.trainNumber : null);
+  const isTab = !page.train && !station && !page.shared;
+  /** Where the back button leads. */
+  const [cameFrom, setCameFrom] = useState<Page>({ tab });
   const [size, setSize] = useState<SheetSize>('half');
   const [filter, setFilter] = useState<TrainFilter>(null);
   const [countryView, setCountryView] = useState(0);
@@ -59,9 +73,10 @@ export function App() {
   const replay = useReplay(types);
   const mapTrains = useMapTrains(number || replay.player ? null : area, types);
   const { saved, failed: tripsFailed, reload } = useTrips();
-  const activeTrips = saved?.trips.filter((trip) => trip.stage !== 'COMPLETED') ?? [];
+  const activeTrips = saved?.trips.filter((trip) => !isPast(trip, saved.asOf)) ?? [];
   // Only while it's being followed, because a later trip is on a different run of the same train.
-  const trip = activeTrips.find((t) => t.trainNumber === number && t.live && t.stage !== 'UPCOMING') ?? null;
+  const trip = [...activeTrips, ...(sharedTrip ? [sharedTrip] : [])]
+    .find((t) => t.trainNumber === number && t.live && t.stage !== 'UPCOMING') ?? null;
   const myStation = trip && (trip.stage === 'ON_BOARD' ? trip.destination : trip.boarding).code;
 
   // The address always points at the train on screen, so it can be shared, bookmarked and reloaded.
@@ -79,7 +94,7 @@ export function App() {
     window.history.pushState(null, '', urlOf(next));
     setFollowing(false);
     setPage(next);
-    if (!next.train) setCameFrom(next.tab);
+    if (!next.train) setCameFrom(next);
   }, []);
   const { close: closeReplay } = replay;
   const select = useCallback(
@@ -87,6 +102,14 @@ export function App() {
       closeReplay();
       setSize((now) => (now === 'full' ? 'half' : now));
       open({ train, tab: 'trains' });
+    },
+    [open, closeReplay],
+  );
+  const selectStation = useCallback(
+    (code: string) => {
+      closeReplay();
+      setSize((now) => (now === 'small' ? 'half' : now));
+      open({ station: code, tab: 'trains' });
     },
     [open, closeReplay],
   );
@@ -118,7 +141,7 @@ export function App() {
           onAreaChange={setArea}
           onSelect={select}
         />
-        <TrainSearch onSelect={select} />
+        <TrainSearch onSelect={select} onSelectStation={selectStation} />
         {!number && <MapFilter filter={filter} onChange={setFilter} />}
         {replay.player && <ReplayBar player={replay.player} onClose={replay.close} />}
         {!number && !replay.player && (
@@ -137,20 +160,20 @@ export function App() {
           </button>
         )}
       </main>
-      <Sheet label={number ? 'Train details' : 'Trains'} size={size} onSize={setSize}>
-        {number && (
-          <button className="back" onClick={() => open({ train: null, tab: cameFrom })}>
-            Back
+      <Sheet label={page.train ? 'Train details' : station ? 'Station' : 'Trains'} size={size} onSize={setSize}>
+        {!isTab && (
+          <button className="back" onClick={() => open(page.train ? cameFrom : { tab: page.shared ? 'trains' : tab })}>
+            {page.shared ? 'All trains' : 'Back'}
           </button>
         )}
-        {!number && (
+        {isTab && (
           <nav className="tabs" aria-label="Views">
             {TABS.map(({ id, label }) => (
               <button
                 key={id}
                 aria-current={tab === id ? 'page' : undefined}
                 onClick={() => {
-                  open({ train: null, tab: id });
+                  open({ tab: id });
                   if (id === 'explore' && tab !== 'explore') showCountry();
                 }}
               >
@@ -160,9 +183,13 @@ export function App() {
             ))}
           </nav>
         )}
-        {!number && tab === 'trips' ? (
-          <MyTrips saved={saved} failed={tripsFailed} onChanged={reload} onShowTrain={(t) => select(t.trainNumber)} />
-        ) : !number && tab === 'explore' ? (
+        {page.shared && !page.train ? (
+          <SharedTrip shared={shared.trips} failed={shared.failed} onShowTrain={select} />
+        ) : station && !page.train ? (
+          <StationPage key={station} code={station} onSelect={select} />
+        ) : isTab && tab === 'trips' ? (
+          <MyTrips saved={saved} failed={tripsFailed} onChanged={reload} onShowTrain={select} />
+        ) : isTab && tab === 'explore' ? (
           <Explore
             filter={filter}
             onFilter={showOnMap}
@@ -173,7 +200,7 @@ export function App() {
               replay.start();
             }}
           />
-        ) : !number ? (
+        ) : isTab ? (
           <NearbyTrains view={mapTrains.view} failed={mapTrains.failed} centre={centre} location={location} onSelect={select} />
         ) : failed ? (
           <div className="empty">
@@ -188,9 +215,11 @@ export function App() {
             update={update}
             connected={connected}
             trip={trip}
+            onShowTrain={select}
+            onShowStation={selectStation}
             onTripSaved={() => {
               reload();
-              open({ train: null, tab: 'trips' });
+              open({ tab: 'trips' });
             }}
           />
         ) : (

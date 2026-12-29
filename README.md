@@ -25,6 +25,7 @@ This project brings that map-first experience to trains, and answers what a pass
 - Where is my train right now, and how sure are we?
 - When will it reach **my** station, and on which platform?
 - When will I arrive, and roughly what does a ticket cost?
+- Something went wrong with my train. What do I do now?
 
 It is also a place to practise good engineering: starting small, keeping the design simple, and testing the parts that matter.
 
@@ -48,11 +49,22 @@ It is also a place to practise good engineering: starting small, keeping the des
 
 **For your own journey**
 - Save a train with your boarding station and destination. The app counts down to your station, then to your destination.
+- **Warns that your train will probably start late**, and shows why: the train that likely becomes yours is still on its way,
+  and here is where it is.
+- **Sends alerts** when there is something to do or decide: cancelled, running late, platform changed, time to set off, and
+  your stop is next. They can arrive as phone notifications while the app is closed.
+- **Tells you what you can claim** for a late, cancelled or diverted train, how, and until when.
+- Finds other trains to the same place, and shares your trip as a link that needs no account.
 - Finished trips move to your history, with the real departure and arrival times.
+
+**For any station or train**
+- Search a station for its live arrivals and departures.
+- See how late a train usually is at each stop.
 
 **Honest about what it knows**
 - Every position is marked live, estimated or without recent signal, with the age of the last report.
 - History never shows a time that wasn't reported.
+- A late start is called likely, because no source says which train becomes which.
 
 | On a computer | On a phone: a replay, a train and its ticket prices |
 |---|---|
@@ -125,6 +137,9 @@ last known report    where is it now?     every 2 seconds      every frame
 | `backend/.../domain`, `tracking` | Trains, timetables and position estimates. Plain Java |
 | `backend/.../trips` | Saved trips, their stages and storage |
 | `backend/.../explore`, `fares` | The whole country at once, and typical ticket prices |
+| `backend/.../start` | Which train becomes yours, and whether it's late |
+| `backend/.../alerts`, `push` | What to tell travellers, and getting it onto their phones |
+| `backend/.../stations` | Station boards and other trains |
 | `backend/.../simulation`, `railradar` | The two data sources: demo and real |
 | `backend/.../api` | REST and the live stream |
 | `frontend/src/map` | Everything that touches Google Maps |
@@ -149,6 +164,9 @@ Trips are stored in `backend/data`, with nothing to install. To host the app, us
 | Make the replay from positions already fetched | It costs no extra requests, and shows only what was really recorded |
 | Server-sent events for one train, polling for the map | A followed train needs a steady stream. A map of many only needs a refresh every few seconds |
 | Location stays in the browser | The server only learns which part of the map is on screen, to about a kilometre |
+| Guess the incoming train from the numbering of pairs, then check the stations | 12723 usually comes back as 12724. If it doesn't end where yours starts, nothing is shown |
+| Each alert is sent once, and again only if it gets clearly worse | People switch off an app that chatters |
+| Web push written on Java's own cryptography, tested against the standard's example | No extra library, and alerts work on iPhone and Android without an app store |
 | A random key instead of accounts, stored only as a hash | Private trips without a sign-up. Accounts can come when people need their trips on two devices |
 | A file database by default, PostgreSQL for hosting | Anyone can run it without setup. The tests run on both |
 
@@ -161,23 +179,23 @@ Trips are stored in `backend/data`, with nothing to install. To host the app, us
 | **Phase 1:** real trains on a real map | Working. Accuracy still to be measured |
 | **Phase 2:** my trips and history | Working on demo trains. Still to be tried on real ones |
 | **Phase 3:** all of India, replay and prices | Working on demo trains. Still to be tried on real ones |
+| **Phase 4:** late starts, alerts, claims, stations, sharing | Working on demo trains. Notifications still to be tried on real phones |
 
 **Next**
-1. **Measure accuracy:** compare predicted and actual arrivals of 5 to 10 trains with the official enquiry service.
+1. **Try everything on real trains**, and compare predicted and actual arrivals of 5 to 10 trains with the official enquiry
+   service.
 2. **Host it.** It is [packaged and ready](docs/hosting.md), and will then install like an app on iPhone and Android.
-3. **Alerts:** running late, approaching your station, platform changed, destination soon.
+3. **Your coach's position** on the platform.
 4. **A proper history page:** distance, hours on trains and how late they were.
-5. **Leave-by reminders:** when to set off for the station, based on where the train is.
-6. **Missed train help:** later stations where you could still catch it, and other ways to travel.
-7. **More kinds of transport**, such as city buses and flights.
+5. **More kinds of transport**, such as city buses and flights.
 
 **Known limits**
 - Delays are assumed to stay the same. The app doesn't predict that a train will catch up.
-- Cancelled trains are listed, but a saved trip doesn't notice yet. It closes 3 hours after it should have arrived.
+- Late starts are only noticed for trains numbered in pairs, and the railways can swap trains at any time.
+- Alerts arrive like a message, so they can't replace an alarm clock.
 - With real trains, the replay covers only the times when somebody had the map open, and starts again when the backend restarts.
 - Trips belong to the browser that saved them. They don't show on other devices, and clearing its data loses them.
 - Trips are only followed while the backend is running.
-- With real trains, search finds a station only if the train starts or ends there, to save requests.
 
 ## Please note
 

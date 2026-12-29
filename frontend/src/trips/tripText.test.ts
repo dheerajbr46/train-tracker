@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import type { Trip } from '../api/trips';
-import { arrivalDelay, tripText } from './tripText';
+import { arrivalDelay, isPast, tripText } from './tripText';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -14,6 +14,7 @@ const trip = (changes: Partial<Trip>, live: Partial<NonNullable<Trip['live']>> |
     quality: 'LIVE', delayMs: 10 * MINUTE, expectedAtBoarding: 67 * MINUTE, boardingPlatform: '2',
     destinationPlatform: '1', nextStop: 'Kazipet', stopsToGo: 2, ...live,
   },
+  change: null, lateStart: null, leaveMinutes: 60, shared: false, alerts: [],
   ...changes,
 });
 
@@ -40,4 +41,12 @@ it('never makes up an arrival time for the history', () => {
   expect(arrivalDelay(trip({ stage: 'COMPLETED', actualArrival: 173 * MINUTE }))).toBe('13 min late');
   expect(arrivalDelay(trip({ stage: 'COMPLETED', actualArrival: 158 * MINUTE }))).toBe('2 min early');
   expect(arrivalDelay(trip({ stage: 'COMPLETED' }))).toBe('Actual arrival time not reported');
+});
+
+it('keeps a cancelled trip in view until it would have ended', () => {
+  const cancelled = trip({ stage: 'CANCELLED' }, null);
+  expect(tripText(cancelled, 0).headline).toBe('This train is cancelled');
+  expect(isPast(cancelled, 100 * MINUTE)).toBe(false);
+  expect(isPast(cancelled, 161 * MINUTE)).toBe(true);
+  expect(arrivalDelay(cancelled)).toBe('Cancelled');
 });

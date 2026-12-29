@@ -22,7 +22,9 @@ service's environment settings, never in a file here. First consider:
 
 - **Requests:** visitors share one quota. The free 500 a month last about 40 hours of the map being open.
 - **Permission:** RailRadar's free plan is for non-commercial use, and competing data services need their written agreement.
-- **Trips:** set up PostgreSQL with `TRIPS_DB_URL`, `TRIPS_DB_USER` and `TRIPS_DB_PASSWORD`, or they will be lost. They are also
+- **Notifications:** set `PUSH_CONTACT` to your email address, as `mailto:you@example.com`, so Apple and Google can reach you.
+  They need `https`, which Render provides, and on an iPhone the app has to be on the Home Screen.
+- **Trips and alerts:** set up PostgreSQL with `TRIPS_DB_URL`, `TRIPS_DB_USER` and `TRIPS_DB_PASSWORD`, or they will be lost. They are also
   followed only while the service is awake, so it needs a plan that doesn't sleep.
 
 ## On your own computer

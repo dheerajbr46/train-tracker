@@ -244,16 +244,15 @@ public final class RailRadarTrainDataProvider implements TrainDataProvider {
         return text == null || text.isBlank() ? null : text;
     }
 
-    /** Today's trains, and tomorrow's too once few are left, as that costs a second request. */
+    /** One day's trains, and the next day's too if few are left, as that costs a second request. */
     @Override
-    public List<Connection> trainsBetween(String from, String to) {
+    public List<Connection> trainsBetween(String from, String to, Instant after) {
         limit(connections);
-        return connections.computeIfAbsent(from + " " + to, key -> new Cached<>(BETWEEN_LIFETIME, () -> {
-            Instant now = clock.instant();
-            LocalDate today = MappedTrain.runDate(now);
-            List<Connection> found = new ArrayList<>(loadBetween(from, to, today));
-            if (found.stream().filter(train -> train.departure().isAfter(now)).count() < ENOUGH_TODAY) {
-                found.addAll(loadBetween(from, to, today.plusDays(1)));
+        LocalDate date = MappedTrain.runDate(after);
+        return connections.computeIfAbsent(from + " " + to + " " + date, key -> new Cached<>(BETWEEN_LIFETIME, () -> {
+            List<Connection> found = new ArrayList<>(loadBetween(from, to, date));
+            if (found.stream().filter(train -> train.departure().isAfter(after)).count() < ENOUGH_TODAY) {
+                found.addAll(loadBetween(from, to, date.plusDays(1)));
             }
             return List.copyOf(found);
         })).get();

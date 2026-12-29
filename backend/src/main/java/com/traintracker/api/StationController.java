@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.Instant;
 import java.util.List;
 
 /** What's happening at a station, and how to get from one to another. */
@@ -40,10 +41,11 @@ public class StationController {
                 stations.board(code).stream().map(BoardTrain::of).toList());
     }
 
-    /** Trains that go from one station to another in the next 24 hours. */
+    /** Trains that go from one station to another. {@code around} is when the traveller wanted to leave, or now. */
     @GetMapping("/{from}/trains-to/{to}")
-    public Options trainsTo(@PathVariable("from") String from, @PathVariable("to") String to) {
+    public Options trainsTo(@PathVariable("from") String from, @PathVariable("to") String to,
+                            @RequestParam(name = "around", required = false) Long around) {
         return new Options(stations.now().toEpochMilli(),
-                stations.trainsBetween(from, to).stream().map(OptionView::of).toList());
+                stations.trainsBetween(from, to, around == null ? stations.now() : Instant.ofEpochMilli(around)).stream().map(OptionView::of).toList());
     }
 }

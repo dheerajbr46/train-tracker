@@ -243,14 +243,14 @@ public final class SimulatedTrainDataProvider implements TrainDataProvider {
     }
 
     @Override
-    public List<Connection> trainsBetween(String from, String to) {
+    public List<Connection> trainsBetween(String from, String to, Instant after) {
         Instant now = clock.instant();
         List<Connection> connections = new ArrayList<>();
         for (Train train : trains.values()) {
             stopIndex(train, from).forEach(a -> stopIndex(train, to).filter(b -> b > a).forEach(b -> {
                 Stop boarding = train.stops().get(a);
                 Stop destination = train.stops().get(b);
-                for (Instant start : runsAt(train, a, now.minus(Duration.ofHours(6)), now.plus(Duration.ofHours(24)))) {
+                for (Instant start : runsAt(train, a, after.minus(Duration.ofHours(6)), after.plus(Duration.ofHours(24)))) {
                     Optional<Journey> journey = journey(train.number(), start);
                     Duration delay = journey.filter(run -> run.latest() != null)
                             .map(run -> estimator.estimate(run, now).delay()).orElse(null);

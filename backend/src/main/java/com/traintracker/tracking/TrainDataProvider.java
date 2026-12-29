@@ -64,8 +64,8 @@ public interface TrainDataProvider {
     /** Trains at a station around now. */
     List<BoardEntry> stationBoard(String code);
 
-    /** Trains from one station to another, for the next day or so. */
-    List<Connection> trainsBetween(String from, String to);
+    /** Trains from one station to another that leave in the day after this moment, and some around it. */
+    List<Connection> trainsBetween(String from, String to, Instant after);
 
     /** How late a train usually is, or empty if the source has no history for it. */
     Optional<UsualDelays> usualDelays(String number);

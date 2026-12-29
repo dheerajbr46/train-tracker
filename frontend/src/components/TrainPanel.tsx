@@ -1,12 +1,15 @@
-import { useState } from 'react';
-import type { PositionUpdate, StopTime, TrainDetails } from '../api/trains';
+import { useCallback, useState } from 'react';
+import { fetchIncoming, type PositionUpdate, type StopTime, type TrainDetails } from '../api/trains';
 import type { Trip } from '../api/trips';
+import { useLoaded } from '../explore/useLoaded';
 import { TrainIcon } from '../icons/TrainIcon';
 import { TRAIN_TYPES } from '../icons/trainTypes';
 import { clockTime, delayLabel, duration, haltLabel, trustLabel } from '../tracking/format';
 import { APPROACHING_MS, currentStop } from '../tracking/stationLabel';
 import { AddTrip } from './AddTrip';
 import { Fares } from './Fares';
+import { LateStartNote } from './LateStartNote';
+import { UsualDelay } from './UsualDelay';
 
 interface Props {
   details: TrainDetails;
@@ -15,7 +18,12 @@ interface Props {
   /** The traveller's own trip on this train, if they saved one. */
   trip: Trip | null;
   onTripSaved: () => void;
+  onShowTrain: (number: string) => void;
+  onShowStation: (code: string) => void;
 }
+
+const INCOMING_EVERY_MS = 60_000;
+const LATE_MS = 15 * 60_000;
 
 export function TrainPanel(props: Props) {
   const { details, update, trip, onTripSaved } = props;
@@ -35,12 +43,16 @@ export function TrainPanel(props: Props) {
         !trip && <button className="add-trip-button" onClick={() => setAdding(true)}>Add to my trips</button>
       )}
       {update ? <LiveStatus {...props} update={update} /> : <p className="muted">Waiting for a position. This train may not be running right now.</p>}
+      <UsualDelay number={details.number} simulated={details.simulated} />
       <Fares train={details} initialFrom={trip?.boarding.code} initialTo={trip?.destination.code} />
     </>
   );
 }
 
-function LiveStatus({ details, update, connected, trip }: Props & { update: PositionUpdate }) {
+function LiveStatus({ details, update, connected, trip, onShowTrain, onShowStation }: Props & { update: PositionUpdate }) {
+  const origin = update.stops[0]!;
+  const started = update.status !== 'NOT_STARTED';
+  const startedLate = origin.expectedDeparture - origin.scheduledDeparture >= LATE_MS;
   const delay = delayLabel(update.delayMs);
   return (
     <>
@@ -55,7 +67,10 @@ function LiveStatus({ details, update, connected, trip }: Props & { update: Posi
           {connected ? trustLabel(update) : 'Connection lost, reconnecting…'}
         </p>
       )}
-      <StopList details={details} update={update} trip={trip} />
+      {update.status !== 'ARRIVED' && (!started || startedLate) && (
+        <Incoming number={details.number} started={started} onShowTrain={onShowTrain} />
+      )}
+      <StopList details={details} update={update} trip={trip} onShowStation={onShowStation} />
       {details.simulated && (
         <p className="muted">
           Demo data: this train, its times and its route line are made up.
@@ -64,6 +79,14 @@ function LiveStatus({ details, update, connected, trip }: Props & { update: Posi
       )}
     </>
   );
+}
+
+/** Shows nothing unless there's a late train to blame. */
+function Incoming({ number, started, onShowTrain }: { number: string; started: boolean; onShowTrain: Props['onShowTrain'] }) {
+  const load = useCallback((signal: AbortSignal) => fetchIncoming(number, signal), [number]);
+  const { data } = useLoaded(load, INCOMING_EVERY_MS);
+  if (!data || data.likelyStart - data.scheduledStart < LATE_MS) return null;
+  return <LateStartNote late={data} started={started} onShowTrain={onShowTrain} />;
 }
 
 /** The one thing most people open the app for, styled like the yellow name board on a platform. */
@@ -119,7 +142,7 @@ function boardText(update: PositionUpdate, stop: StopTime) {
   };
 }
 
-function StopList({ details, update, trip }: { details: TrainDetails; update: PositionUpdate; trip: Trip | null }) {
+function StopList({ details, update, trip, onShowStation }: { details: TrainDetails; update: PositionUpdate } & Pick<Props, 'trip' | 'onShowStation'>) {
   const arrived = update.status === 'ARRIVED';
   const changed = !arrived && Math.abs(update.delayMs) >= 60_000;
   return (
@@ -139,7 +162,7 @@ function StopList({ details, update, trip }: { details: TrainDetails; update: Po
           return (
             <li key={stop.code} data-state={passed ? 'passed' : next ? 'next' : 'ahead'} aria-current={next ? 'step' : undefined}>
               <span>
-                {stop.name}
+                <button className="stop-name" onClick={() => onShowStation(stop.code)}>{stop.name}</button>
                 {stop.code === trip?.boarding.code && <b className="my-stop">You board here</b>}
                 {stop.code === trip?.destination.code && <b className="my-stop">You get off here</b>}
                 {!passed && <small>{[time.platform && `Platform ${time.platform}`, halt && `stops for ${halt}`].filter(Boolean).join(', ')}</small>}

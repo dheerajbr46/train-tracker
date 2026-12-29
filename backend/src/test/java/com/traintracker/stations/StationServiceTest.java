@@ -35,6 +35,8 @@ class StationServiceTest {
         for (int i = 1; i < board.size(); i++) {
             assertTrue(!board.get(i).expected().isBefore(board.get(i - 1).expected()));
         }
+        assertTrue(board.stream().filter(entry -> entry.expectedDeparture() == null)
+                .allMatch(entry -> entry.expectedArrival().isAfter(now.minusSeconds(15 * 60))));
         assertTrue(board.stream().filter(entry -> entry.status() == BoardEntry.Status.DEPARTED)
                 .allMatch(entry -> entry.expectedDeparture().isAfter(now.minusSeconds(15 * 60))));
         assertTrue(board.stream().filter(entry -> entry.status() == BoardEntry.Status.EXPECTED)
@@ -43,12 +45,15 @@ class StationServiceTest {
 
     @Test
     void offersOnlyTrainsThatCanStillBeCaught() {
-        var options = stations.trainsBetween("NDLS", "BPL");
+        var options = stations.trainsBetween("NDLS", "BPL", now);
 
         assertTrue(!options.isEmpty());
         assertTrue(options.stream().allMatch(option -> option.connection().departure()
                 .plus(option.connection().delay() == null ? java.time.Duration.ZERO : option.connection().delay()).isAfter(now)));
         assertTrue(options.stream().allMatch(option -> option.connection().arrival().isAfter(option.connection().departure())));
-        assertEquals(List.of(), stations.trainsBetween("NDLS", "NDLS"));
+        assertEquals(List.of(), stations.trainsBetween("NDLS", "NDLS", now));
+        Instant tomorrow = now.plusSeconds(24 * 3600);
+        assertTrue(stations.trainsBetween("NDLS", "BPL", tomorrow).stream().allMatch(option ->
+                option.connection().departure().isAfter(tomorrow.minusSeconds(3 * 3600))));
     }
 }

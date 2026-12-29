@@ -14,6 +14,10 @@ The free plan has 500 requests a month and is for non-commercial use only.
 | Opening All India | 1 for cancellations, at most every 30 minutes, besides the map of all trains |
 | Replaying the last 24 hours | None. It uses the maps already fetched |
 | "Check price" for one class | 1, then none for that journey for a day |
+| Opening a station's board | 1 every 5 minutes, plus 1 a day for the list of stations |
+| Looking for other trains | 1 or 2, then none for that journey for 15 minutes |
+| "Is it usually late?" | 1 a day for each train |
+| Checking for a late start | 2 for the incoming train, then 1 every 15 minutes |
 | Following a train within 10 minutes of a station | 1 every 2 minutes |
 | Following a train between stations | 1 every 5 minutes |
 | Following a train more than 30 minutes from a station | 1 every 10 minutes |
@@ -23,7 +27,8 @@ The free plan has 500 requests a month and is for non-commercial use only.
 - After a train arrives, it is only checked every 3 hours, for its next run.
 - The map and an open train stop using requests while the page is in the background. **Saved trips don't:** they are
   followed from 3 hours before boarding until the destination, for as long as the backend runs. A five-hour journey takes
-  roughly 80 requests.
+  roughly 80 requests. On top of that come up to 21 for cancellations, looked up every 2 hours from a day before and every
+  half hour in the last 6 hours, and up to 26 for the incoming train in the 6 hours before yours starts.
 - **All India keeps the map of all trains going**, so an hour with it open takes 12 requests.
 - The day's train list and timetables are kept in memory, so restarting the backend loads them again.
 
@@ -53,6 +58,9 @@ RailRadar's documentation leaves these open. If something looks wrong, start her
   Without the feed, search and single trains still work.
 - **All India:** the list of trains, cancellations and prices follow RailRadar's documentation, but haven't been tried with a real
   key yet. If the full list of trains fails, the app falls back to numbers and names.
+- **Late starts:** RailRadar doesn't say which train becomes which, so `TrainPairs` goes by the numbering. If warnings turn out
+  wrong for some trains, look there.
+- **Alerts, stations, other trains and usual delays** follow RailRadar's documentation, but haven't been tried with a real key yet.
 - **Platforms:** it isn't stated whether they are expected or confirmed, so the app always says to check the station boards.
 
 ## Adding another data source
