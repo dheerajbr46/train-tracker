@@ -107,7 +107,8 @@ export function TripCard({ trip, now, onChanged, onShowTrain }: TripCardProps) {
       )}
       <ol className="trip-stops">
         <TripStop label="Board" name={trip.boarding.name} scheduled={trip.scheduledDeparture} expected={trip.actualDeparture ?? trip.expectedDeparture}
-          platform={trip.live?.boardingPlatform ?? null} done={boarded || cancelled} />
+          platform={trip.live?.boardingPlatform ?? null} done={boarded || cancelled}
+          earliest={trip.stage === 'UPCOMING' && trip.live !== null && trip.expectedDeparture > trip.scheduledDeparture} />
         <TripStop label="Get off" name={trip.destination.name} scheduled={trip.scheduledArrival} expected={trip.expectedArrival}
           platform={trip.live?.destinationPlatform ?? null} done={cancelled} />
       </ol>
@@ -233,16 +234,18 @@ interface TripStopProps {
   expected: number;
   platform: string | null;
   done: boolean;
+  /** True if the train still waits where it starts, so it can only be later than this. */
+  earliest?: boolean;
 }
 
-function TripStop({ label, name, scheduled, expected, platform, done }: TripStopProps) {
+function TripStop({ label, name, scheduled, expected, platform, done, earliest }: TripStopProps) {
   const [planned, now] = [clockTime(scheduled), clockTime(expected)];
   return (
     <li data-done={done}>
       <span><small>{label}</small>{name}{platform && !done && <small>Platform {platform}</small>}</span>
       <span className="stop-time">
         {planned !== now && <s aria-label={`Scheduled ${planned}`}>{planned}</s>}
-        <span>{now}</span>
+        <span>{earliest && 'after '}{now}</span>
       </span>
     </li>
   );

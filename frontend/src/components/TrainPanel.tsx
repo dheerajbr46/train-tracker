@@ -124,6 +124,10 @@ function boardText(update: PositionUpdate, stop: StopTime) {
   if (status === 'ARRIVED') {
     return { caption: 'Arrived at', countdown: null, timeLabel: 'Arrived', time: stop.expectedArrival };
   }
+  if (status === 'NOT_STARTED' && asOf - stop.scheduledDeparture >= 60_000) {
+    // Nobody knows when it will leave, so the only honest time is the one it missed.
+    return { caption: 'Still waiting at', countdown: "Hasn't started yet", timeLabel: 'Was due at', time: stop.scheduledDeparture };
+  }
   if (status === 'AT_STATION' || status === 'NOT_STARTED') {
     const wait = stop.expectedDeparture - asOf;
     return {

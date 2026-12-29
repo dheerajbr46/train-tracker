@@ -70,6 +70,8 @@ It is also a place to practise good engineering: starting small, keeping the des
 |---|---|
 | ![Map of India with hundreds of trains, and a panel counting them by kind](docs/all-trains.jpg) | ![Three phone screens: the replay, a followed train, and ticket prices](docs/phone.jpg) |
 
+![Three phone screens: a warning that a train will probably start late, what a passenger can claim, and a station's live board](docs/help.jpg)
+
 ![Three phone screens following a trip from Warangal to Khammam: waiting, on board, and in the history](docs/my-trips.jpg)
 
 *Demo trains on a plain background.*
