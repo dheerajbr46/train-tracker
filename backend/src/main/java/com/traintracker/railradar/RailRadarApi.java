@@ -29,6 +29,53 @@ public interface RailRadarApi {
     /** Every cancelled or changed run around today, in one request. */
     Exceptions exceptions();
 
+    /** Every station code and its name. */
+    Map<String, String> stations();
+
+    Board board(String station);
+
+    /** Trains that are at the first station on this day, with their live status there. */
+    Between between(String from, String to, LocalDate date);
+
+    DelayReport delays(String number);
+
+    record Board(List<BoardItem> trains) {
+    }
+
+    record BoardItem(BoardTrain train, BoardStop stop, BoardLive live) {
+    }
+
+    record BoardTrain(String number, String name, String type) {
+    }
+
+    /** Times are "HH:mm" in Indian time, missing where the train starts or ends. */
+    record BoardStop(String arrival, String departure, String platform) {
+    }
+
+    record BoardLive(String type, OffsetDateTime expectedArrivalTime, OffsetDateTime expectedDepartureTime,
+                     OffsetDateTime departedAt, Integer delayMinutes) {
+    }
+
+    record Between(List<BetweenItem> trains) {
+    }
+
+    /** @param duration in minutes */
+    record BetweenItem(BoardTrain train, BetweenStop from, double distance, double duration, BoardLive live) {
+    }
+
+    record BetweenStop(String departure) {
+    }
+
+    record DelayReport(DelaySummary summary, List<StationDelay> route) {
+    }
+
+    record DelaySummary(Double punctualityPercentage) {
+    }
+
+    record StationDelay(String stationCode, String stationName, Integer arrivalDelayMinutes,
+                        Integer departureDelayMinutes) {
+    }
+
     Fare fare(String number, String from, String to, String classCode, LocalDate date);
 
     record DirectoryItem(

@@ -9,5 +9,11 @@ public enum TripStage {
     BOARDING,
     /** The train has left the boarding station. */
     ON_BOARD,
-    COMPLETED
+    COMPLETED,
+    /** The train never ran. Set at the time it would have left its first station. */
+    CANCELLED;
+
+    public boolean isFinished() {
+        return this == COMPLETED || this == CANCELLED;
+    }
 }

@@ -2,6 +2,8 @@ package com.traintracker.api;
 
 import com.traintracker.domain.Area;
 import com.traintracker.domain.TrainType;
+import com.traintracker.domain.UsualDelays;
+import com.traintracker.start.LateStartService;
 import com.traintracker.tracking.MapView;
 import com.traintracker.tracking.TrackingService;
 import org.springframework.http.HttpStatus;
@@ -23,8 +25,10 @@ public class TrainController {
 
     private final TrackingService tracking;
     private final LiveUpdates liveUpdates;
+    private final LateStartService lateStarts;
 
-    public TrainController(TrackingService tracking, LiveUpdates liveUpdates) {
+    public TrainController(TrackingService tracking, LiveUpdates liveUpdates, LateStartService lateStarts) {
+        this.lateStarts = lateStarts;
         this.tracking = tracking;
         this.liveUpdates = liveUpdates;
     }
@@ -53,6 +57,17 @@ public class TrainController {
     public SseEmitter live(@PathVariable("number") String number) {
         tracking.findTrain(number).orElseThrow(TrainController::notFound);
         return liveUpdates.subscribe(number);
+    }
+
+    /** The train that likely becomes this one, for the run in progress or the next one. */
+    @GetMapping("/{number}/incoming")
+    public LateStartView incoming(@PathVariable("number") String number) {
+        return lateStarts.check(number).map(LateStartView::of).orElseThrow(TrainController::notFound);
+    }
+
+    @GetMapping("/{number}/usual-delays")
+    public UsualDelays usualDelays(@PathVariable("number") String number) {
+        return tracking.usualDelays(number).orElseThrow(TrainController::notFound);
     }
 
     private static ResponseStatusException notFound() {

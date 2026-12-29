@@ -1,5 +1,7 @@
 package com.traintracker.railradar;
 
+import com.traintracker.domain.BoardEntry;
+import com.traintracker.domain.Connection;
 import com.traintracker.domain.Disruption;
 import com.traintracker.domain.Journey;
 import com.traintracker.domain.MapTrain;
@@ -74,15 +76,59 @@ class RailRadarTrainDataProviderTest {
 
     @Test
     void asksForDisruptionsRarely() {
-        Disruption cancelled = provider.disruptions().getFirst();
-        provider.disruptions();
+        Disruption cancelled = provider.disruptions(Duration.ofMinutes(30)).getFirst();
+        provider.disruptions(Duration.ofMinutes(30));
 
         assertEquals(Disruption.Kind.CANCELLED, cancelled.kind());
         assertEquals(LocalDate.of(2026, 1, 2), cancelled.startDate());
         assertEquals(1, api.calls);
         clock.now = clock.now.plus(Duration.ofMinutes(31));
-        provider.disruptions();
+        provider.disruptions(Duration.ofMinutes(30));
         assertEquals(2, api.calls);
+    }
+
+    @Test
+    void acceptsOlderCancellationsWhileTheTripIsFarOff() {
+        provider.disruptions(Duration.ofHours(2));
+        clock.now = clock.now.plus(Duration.ofMinutes(90));
+        provider.disruptions(Duration.ofHours(2));
+        assertEquals(1, api.calls);
+        provider.disruptions(Duration.ofMinutes(30));
+        assertEquals(2, api.calls);
+    }
+
+    @Test
+    void readsAStationBoard() {
+        List<BoardEntry> board = provider.stationBoard("B");
+
+        assertEquals(Instant.parse("2026-01-01T19:40:00Z"), board.getFirst().expectedArrival());
+        assertEquals(Instant.parse("2026-01-01T19:30:00Z"), board.getFirst().scheduledArrival());
+        assertEquals("Start", board.getFirst().from());
+        assertEquals(BoardEntry.Status.CANCELLED, board.getLast().status());
+        assertEquals(null, board.getLast().expectedArrival());
+        assertEquals(null, board.getLast().platform());
+        provider.stationBoard("B");
+        assertEquals(2, api.calls); // The board, and the list of trains for where they go.
+    }
+
+    @Test
+    void findsTrainsBetweenStationsTodayAndTomorrow() {
+        List<Connection> trains = provider.trainsBetween("A", "C");
+
+        // The 23:00 has left by now, but might still be standing there.
+        assertEquals(Instant.parse("2026-01-01T17:30:00Z"), trains.getFirst().departure().minus(Duration.ofDays(1)));
+        assertEquals(Duration.ofMinutes(20), trains.getFirst().delay());
+        assertEquals(Duration.ofHours(4), Duration.between(trains.getFirst().departure(), trains.getFirst().arrival()));
+        assertEquals(2, api.calls);
+    }
+
+    @Test
+    void knowsHowLateATrainUsuallyIs() {
+        var delays = provider.usualDelays("12001").orElseThrow();
+        provider.usualDelays("12001");
+
+        assertEquals(17, delays.stations().getFirst().minutes());
+        assertEquals(1, api.calls);
     }
 
     @Test
@@ -256,6 +302,37 @@ class RailRadarTrainDataProviderTest {
             calls++;
             return new Exceptions(List.of(new ExceptionItem("12001", "Night Express", "Mail/Express",
                     LocalDate.of(2026, 1, 2), "Start", "End", "CANCELLED", "Fog")));
+        }
+
+        @Override
+        public Map<String, String> stations() {
+            calls++;
+            return Map.of("A", "Alpha", "B", "Beta");
+        }
+
+        @Override
+        public Board board(String station) {
+            calls++;
+            BoardTrain train = new BoardTrain("12001", "Night Express", "Mail/Express");
+            OffsetDateTime due = OffsetDateTime.parse("2026-01-02T01:10:00+05:30");
+            return new Board(List.of(
+                    new BoardItem(train, new BoardStop("01:00", "01:05", "2"),
+                            new BoardLive("upcoming", due, due.plusMinutes(5), null, 10)),
+                    new BoardItem(train, new BoardStop(null, "02:00", ""),
+                            new BoardLive("cancelled", null, due.plusHours(1), null, null))));
+        }
+
+        @Override
+        public Between between(String from, String to, LocalDate date) {
+            calls++;
+            return new Between(List.of(new BetweenItem(new BoardTrain("12001", "Night Express", "Mail/Express"),
+                    new BetweenStop("23:00"), 240, 240, new BoardLive("upcoming", null, null, null, 20))));
+        }
+
+        @Override
+        public DelayReport delays(String number) {
+            calls++;
+            return new DelayReport(new DelaySummary(40.0), List.of(new StationDelay("B", "Beta", 17, 20)));
         }
 
         @Override

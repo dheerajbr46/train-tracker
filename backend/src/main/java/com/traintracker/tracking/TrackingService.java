@@ -5,6 +5,7 @@ import com.traintracker.domain.MapTrain;
 import com.traintracker.domain.Train;
 import com.traintracker.domain.TrainListing;
 import com.traintracker.domain.TrainType;
+import com.traintracker.domain.UsualDelays;
 
 import java.util.Comparator;
 import java.util.List;
@@ -50,6 +51,10 @@ public class TrackingService {
     public Optional<TrainPosition> currentPosition(String number) {
         return provider.currentJourney(number)
                 .map(journey -> estimator.estimate(journey, provider.clock().instant()));
+    }
+
+    public Optional<UsualDelays> usualDelays(String number) {
+        return provider.findTrain(number).flatMap(train -> provider.usualDelays(number));
     }
 
     public double clockRate() {

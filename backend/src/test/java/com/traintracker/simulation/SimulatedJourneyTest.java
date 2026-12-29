@@ -87,7 +87,8 @@ class SimulatedJourneyTest {
 
     @Test
     void replaysALittleMovementAtATimeUpToNow() {
-        var snapshots = new SimulatedTrainDataProvider(clock, 1).recentSnapshots();
+        var provider = new SimulatedTrainDataProvider(clock, 1);
+        var snapshots = provider.recentSnapshots();
 
         assertEquals(clock.instant(), snapshots.getLast().at());
         assertEquals(Duration.ofHours(24), Duration.between(snapshots.getFirst().at(), snapshots.getLast().at()));
@@ -96,7 +97,11 @@ class SimulatedJourneyTest {
                     .collect(java.util.stream.Collectors.toMap(train -> train.number(), train -> train.location()));
             snapshots.get(i).trains().forEach(train -> {
                 var was = before.get(train.number());
-                assertTrue(was == null || was.distanceKmTo(train.location()) < 60, "train " + train.number() + " jumped");
+                // At the end of the line it can turn up elsewhere, because the next run is already on its way.
+                boolean finished = was != null && was.distanceKmTo(
+                        provider.findTrain(train.number()).orElseThrow().destination().location()) < 60;
+                assertTrue(was == null || finished || was.distanceKmTo(train.location()) < 60,
+                        "train " + train.number() + " jumped");
             });
         }
     }

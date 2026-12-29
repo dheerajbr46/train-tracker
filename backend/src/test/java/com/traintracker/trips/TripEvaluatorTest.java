@@ -26,7 +26,8 @@ class TripEvaluatorTest {
             List.of(ANYWHERE));
     private static final Trip B_TO_C = new Trip(UUID.randomUUID(), "me", "DEMO", "1", "Test", TrainType.OTHER, START,
             new Trip.Place("B", "B"), new Trip.Place("C", "C"), 60, TripStage.UPCOMING,
-            at(65), at(125), at(65), at(125), null, null);
+            at(65), at(125), at(65), at(125), null, null,
+            null, null, null);
 
     private final TripEvaluator evaluator = new TripEvaluator();
 

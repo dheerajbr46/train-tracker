@@ -282,42 +282,48 @@ final class DemoTrains {
             TrainType.VANDE_BHARAT_SLEEPER, TrainType.AMRIT_BHARAT, TrainType.RAJDHANI, TrainType.SHATABDI,
             TrainType.DURONTO, TrainType.HUMSAFAR, TrainType.SUPERFAST, TrainType.EXPRESS, TrainType.INTERCITY,
             TrainType.SPECIAL, TrainType.PASSENGER, TrainType.MEMU, TrainType.DEMU);
-    private static final int TRAINS_PER_LINE = 14;
+    private static final int PAIRS_PER_LINE = 7;
 
-    /** How many trains come first, one of every type. */
-    static final int ONE_OF_EACH = DEMOS.size();
+    /** Odd, so that the usual numbering of pairs holds. */
+    static final int FIRST_PAIR = 101;
 
     private DemoTrains() {
     }
 
-    /** The first trains cover every type once. The rest fill the map with everyday ones. */
+    /**
+     * The first trains cover every type once. The rest fill the map with everyday ones, in pairs that run the
+     * same line in opposite directions, numbered from {@link #FIRST_PAIR}.
+     */
     static List<Train> create() {
         List<Train> trains = new ArrayList<>();
-        for (Demo demo : DEMOS) {
-            int i = trains.size();
+        for (int i = 0; i < DEMOS.size(); i++) {
+            Demo demo = DEMOS.get(i);
             List<List<Station>> lines = demo.type == TrainType.SUBURBAN ? SUBURBAN_LINES : MAIN_LINES;
-            add(trains, demo, lines.get(i % lines.size()), i % 2 == 1);
+            List<Station> line = lines.get(i % lines.size());
+            trains.add(build(i + 1, demo, i % 2 == 1 ? line.reversed() : line));
         }
         List<Demo> everyday = DEMOS.stream()
                 .filter(demo -> EVERYDAY.contains(demo.type))
                 .toList();
-        for (int i = 0; i < MAIN_LINES.size() * TRAINS_PER_LINE; i++) {
-            add(trains, everyday.get(i % everyday.size()), MAIN_LINES.get(i % MAIN_LINES.size()), i / MAIN_LINES.size() % 2 == 1);
+        for (int i = 0; i < MAIN_LINES.size() * PAIRS_PER_LINE; i++) {
+            addPair(trains, everyday.get(i % everyday.size()), MAIN_LINES.get(i % MAIN_LINES.size()));
         }
         Demo local = DEMOS.stream().filter(demo -> demo.type == TrainType.SUBURBAN).findFirst().orElseThrow();
-        for (int i = 0; i < SUBURBAN_LINES.size() * TRAINS_PER_LINE; i++) {
-            add(trains, local, SUBURBAN_LINES.get(i % SUBURBAN_LINES.size()), i / SUBURBAN_LINES.size() % 2 == 1);
+        for (int i = 0; i < SUBURBAN_LINES.size() * PAIRS_PER_LINE; i++) {
+            addPair(trains, local, SUBURBAN_LINES.get(i % SUBURBAN_LINES.size()));
         }
         return trains;
     }
 
-    private static void add(List<Train> trains, Demo demo, List<Station> line, boolean reversed) {
-        String number = "%05d".formatted(trains.size() + 1);
-        List<Station> stations = reversed ? line.reversed() : line;
-        trains.add(build(number, "Demo " + stations.getLast().name + " " + demo.name, demo, stations));
+    private static void addPair(List<Train> trains, Demo demo, List<Station> line) {
+        int number = FIRST_PAIR + trains.size() - DEMOS.size();
+        trains.add(build(number, demo, line));
+        trains.add(build(number + 1, demo, line.reversed()));
     }
 
-    private static Train build(String number, String name, Demo demo, List<Station> stations) {
+    private static Train build(int value, Demo demo, List<Station> stations) {
+        String number = "%05d".formatted(value);
+        String name = "Demo " + stations.getLast().name + " " + demo.name;
         List<GeoPoint> path = new ArrayList<>();
         List<Stop> stops = new ArrayList<>();
         path.add(stations.getFirst().point());

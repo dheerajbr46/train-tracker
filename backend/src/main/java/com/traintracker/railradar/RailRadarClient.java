@@ -68,6 +68,27 @@ public final class RailRadarClient implements RailRadarApi {
     }
 
     @Override
+    public Map<String, String> stations() {
+        return get(new ParameterizedTypeReference<>() { }, "/v1/lookup/stations");
+    }
+
+    @Override
+    public Board board(String station) {
+        return get(new ParameterizedTypeReference<>() { }, "/v1/stations/{code}/live?hours=4", station);
+    }
+
+    @Override
+    public Between between(String from, String to, LocalDate date) {
+        return get(new ParameterizedTypeReference<>() { }, "/v1/trains/between/{from}/{to}?live=true&date={date}",
+                from, to, date);
+    }
+
+    @Override
+    public DelayReport delays(String number) {
+        return get(new ParameterizedTypeReference<>() { }, "/v1/trains/{number}/delay", number);
+    }
+
+    @Override
     public Fare fare(String number, String from, String to, String classCode, LocalDate date) {
         return get(new ParameterizedTypeReference<>() { },
                 "/v1/trains/{number}/fare?source={from}&destination={to}&classCode={class}&journeyDate={date}",

@@ -1,14 +1,21 @@
 package com.traintracker.railradar;
 
+import com.traintracker.domain.BoardEntry;
+import com.traintracker.domain.Connection;
 import com.traintracker.domain.Disruption;
 import com.traintracker.domain.GeoPoint;
 import com.traintracker.domain.Journey;
 import com.traintracker.domain.MapTrain;
 import com.traintracker.domain.Snapshot;
+import com.traintracker.domain.Station;
 import com.traintracker.domain.Train;
 import com.traintracker.domain.TrainListing;
 import com.traintracker.domain.TrainType;
 import com.traintracker.domain.TravelClass;
+import com.traintracker.domain.UsualDelays;
+import com.traintracker.railradar.RailRadarApi.BetweenItem;
+import com.traintracker.railradar.RailRadarApi.BoardItem;
+import com.traintracker.railradar.RailRadarApi.BoardLive;
 import com.traintracker.railradar.RailRadarApi.DirectoryItem;
 import com.traintracker.railradar.RailRadarApi.ExceptionItem;
 import com.traintracker.railradar.RailRadarApi.MapItem;
@@ -20,6 +27,8 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
@@ -46,7 +55,10 @@ public final class RailRadarTrainDataProvider implements TrainDataProvider {
     private static final int KEEP_RUNS_DAYS = 5;
     private static final Duration TIMETABLE_LIFETIME = Duration.ofHours(24);
 
-    private static final Duration DISRUPTIONS_LIFETIME = Duration.ofMinutes(30);
+    private static final Duration BOARD_LIFETIME = Duration.ofMinutes(5);
+    private static final Duration BETWEEN_LIFETIME = Duration.ofMinutes(15);
+    private static final int MAX_BOARDS = 200;
+    private static final int ENOUGH_TODAY = 3;
     private static final Duration REPLAY = Duration.ofHours(24);
     /** Often enough for smooth movement across the country, without filling the memory. */
     private static final Duration REPLAY_STEP = Duration.ofMinutes(10);
@@ -64,7 +76,11 @@ public final class RailRadarTrainDataProvider implements TrainDataProvider {
 
     private final Map<String, Entry> entries = new ConcurrentHashMap<>();
     private final Cached<Map<String, TrainListing>> directory = new Cached<>(TIMETABLE_LIFETIME, this::loadDirectory);
-    private final Cached<List<Disruption>> disruptions = new Cached<>(DISRUPTIONS_LIFETIME, this::loadDisruptions);
+    private final Cached<List<Disruption>> disruptions = new Cached<>(TIMETABLE_LIFETIME, this::loadDisruptions);
+    private final Cached<List<Station>> stations = new Cached<>(TIMETABLE_LIFETIME, this::loadStations);
+    private final Map<String, Cached<List<BoardEntry>>> boards = new ConcurrentHashMap<>();
+    private final Map<String, Cached<List<Connection>>> connections = new ConcurrentHashMap<>();
+    private final Map<String, Cached<Optional<UsualDelays>>> usualDelays = new ConcurrentHashMap<>();
     private final Map<FareQuestion, Cached<Optional<Integer>>> fares = new ConcurrentHashMap<>();
     private final ConcurrentLinkedDeque<Snapshot> snapshots = new ConcurrentLinkedDeque<>();
     private final ReentrantLock mapLock = new ReentrantLock();
@@ -161,8 +177,126 @@ public final class RailRadarTrainDataProvider implements TrainDataProvider {
     }
 
     @Override
-    public List<Disruption> disruptions() {
-        return disruptions.get();
+    public List<Disruption> disruptions(Duration maxAge) {
+        return disruptions.get(maxAge);
+    }
+
+    @Override
+    public List<Station> stations() {
+        return stations.get();
+    }
+
+    private List<Station> loadStations() {
+        return api.stations().entrySet().stream().map(e -> new Station(e.getKey(), e.getValue())).toList();
+    }
+
+    @Override
+    public List<BoardEntry> stationBoard(String code) {
+        limit(boards);
+        return boards.computeIfAbsent(code, key -> new Cached<>(BOARD_LIFETIME, () -> loadBoard(key))).get();
+    }
+
+    private List<BoardEntry> loadBoard(String code) {
+        List<BoardItem> trains = api.board(code).trains();
+        return trains == null ? List.of() : trains.stream()
+                .filter(item -> item.train() != null && item.stop() != null)
+                .map(this::boardEntry)
+                .toList();
+    }
+
+    private BoardEntry boardEntry(BoardItem item) {
+        String number = item.train().number();
+        TrainListing listed = directory.get().get(number);
+        BoardLive live = item.live();
+        Instant expectedArrival = item.stop().arrival() == null ? null : arrival(live);
+        Instant expectedDeparture = item.stop().departure() == null ? null : departure(live);
+        Duration delay = live == null || live.delayMinutes() == null ? Duration.ZERO : Duration.ofMinutes(live.delayMinutes());
+        return new BoardEntry(number, item.train().name(), typeOf(number, item.train().name(), item.train().type()),
+                listed == null ? null : listed.from(), listed == null ? null : listed.to(),
+                expectedArrival == null ? null : expectedArrival.minus(delay), expectedArrival,
+                expectedDeparture == null ? null : expectedDeparture.minus(delay), expectedDeparture,
+                blankToNull(item.stop().platform()), status(live));
+    }
+
+    private static Instant arrival(BoardLive live) {
+        return live == null || live.expectedArrivalTime() == null ? null : live.expectedArrivalTime().toInstant();
+    }
+
+    private static Instant departure(BoardLive live) {
+        if (live == null) {
+            return null;
+        }
+        return live.departedAt() != null ? live.departedAt().toInstant()
+                : live.expectedDepartureTime() == null ? null : live.expectedDepartureTime().toInstant();
+    }
+
+    private static BoardEntry.Status status(BoardLive live) {
+        return switch (live == null || live.type() == null ? "" : live.type()) {
+            case "at-station" -> BoardEntry.Status.AT_STATION;
+            case "upcoming" -> BoardEntry.Status.EXPECTED;
+            case "departed" -> BoardEntry.Status.DEPARTED;
+            case "cancelled" -> BoardEntry.Status.CANCELLED;
+            default -> BoardEntry.Status.SCHEDULED;
+        };
+    }
+
+    private static String blankToNull(String text) {
+        return text == null || text.isBlank() ? null : text;
+    }
+
+    /** Today's trains, and tomorrow's too once few are left, as that costs a second request. */
+    @Override
+    public List<Connection> trainsBetween(String from, String to) {
+        limit(connections);
+        return connections.computeIfAbsent(from + " " + to, key -> new Cached<>(BETWEEN_LIFETIME, () -> {
+            Instant now = clock.instant();
+            LocalDate today = MappedTrain.runDate(now);
+            List<Connection> found = new ArrayList<>(loadBetween(from, to, today));
+            if (found.stream().filter(train -> train.departure().isAfter(now)).count() < ENOUGH_TODAY) {
+                found.addAll(loadBetween(from, to, today.plusDays(1)));
+            }
+            return List.copyOf(found);
+        })).get();
+    }
+
+    private List<Connection> loadBetween(String from, String to, LocalDate date) {
+        List<BetweenItem> trains = api.between(from, to, date).trains();
+        return trains == null ? List.of() : trains.stream()
+                .filter(item -> item.train() != null && item.from() != null && item.from().departure() != null)
+                .map(item -> connection(item, date))
+                .toList();
+    }
+
+    private static Connection connection(BetweenItem item, LocalDate date) {
+        Instant departure = date.atTime(LocalTime.parse(item.from().departure())).atZone(MappedTrain.INDIA).toInstant();
+        BoardLive live = item.live();
+        return new Connection(item.train().number(), item.train().name(),
+                typeOf(item.train().number(), item.train().name(), item.train().type()), departure,
+                departure.plusSeconds(Math.round(item.duration() * 60)), item.distance(),
+                live == null || live.delayMinutes() == null ? null : Duration.ofMinutes(live.delayMinutes()),
+                live != null && "cancelled".equals(live.type()));
+    }
+
+    @Override
+    public Optional<UsualDelays> usualDelays(String number) {
+        limit(usualDelays);
+        return usualDelays.computeIfAbsent(number, key -> new Cached<>(TIMETABLE_LIFETIME, () -> {
+            var report = api.delays(key);
+            if (report.route() == null || report.route().isEmpty()) {
+                return Optional.empty();
+            }
+            return Optional.of(new UsualDelays(report.route().stream()
+                    .map(stop -> new UsualDelays.AtStation(stop.stationCode(), stop.stationName(),
+                            stop.arrivalDelayMinutes() == null ? 0 : stop.arrivalDelayMinutes()))
+                    .toList(), report.summary() == null ? null : report.summary().punctualityPercentage()));
+        })).get();
+    }
+
+    /** Old answers are dropped all at once, which only costs a request if somebody asks again. */
+    private static void limit(Map<?, ?> answers) {
+        if (answers.size() > MAX_BOARDS) {
+            answers.clear();
+        }
     }
 
     private List<Disruption> loadDisruptions() {
@@ -290,7 +424,8 @@ public final class RailRadarTrainDataProvider implements TrainDataProvider {
         private final Supplier<T> source;
         private final ReentrantLock lock = new ReentrantLock();
         private volatile T value;
-        private volatile Instant refreshAt;
+        private volatile Instant loadedAt;
+        private volatile Instant retryAt;
         private volatile DataSourceException failure;
 
         Cached(Duration lifetime, Supplier<T> source) {
@@ -299,10 +434,15 @@ public final class RailRadarTrainDataProvider implements TrainDataProvider {
         }
 
         T get() {
-            if (isDue()) {
+            return get(lifetime);
+        }
+
+        /** @param maxAge how old the answer may be */
+        T get(Duration maxAge) {
+            if (isDue(maxAge)) {
                 lock.lock();
                 try {
-                    if (isDue()) {
+                    if (isDue(maxAge)) {
                         load();
                     }
                 } finally {
@@ -315,17 +455,20 @@ public final class RailRadarTrainDataProvider implements TrainDataProvider {
             return value;
         }
 
-        private boolean isDue() {
-            return refreshAt == null || !clock.instant().isBefore(refreshAt);
+        private boolean isDue(Duration maxAge) {
+            Instant now = clock.instant();
+            boolean outdated = loadedAt == null || !now.isBefore(loadedAt.plus(maxAge));
+            return outdated && (retryAt == null || !now.isBefore(retryAt));
         }
 
         private void load() {
             try {
                 value = Objects.requireNonNull(source.get());
-                refreshAt = clock.instant().plus(lifetime);
+                loadedAt = clock.instant();
+                retryAt = null;
             } catch (DataSourceException e) {
                 failure = e;
-                refreshAt = clock.instant().plus(FIRST_LOAD_RETRY);
+                retryAt = clock.instant().plus(FIRST_LOAD_RETRY);
                 log.log(System.Logger.Level.WARNING, "RailRadar request failed: " + e.getMessage());
             }
         }

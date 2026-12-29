@@ -38,7 +38,7 @@ import java.util.stream.Collectors;
  */
 final class MappedTrain {
 
-    private static final ZoneId INDIA = ZoneId.of("Asia/Kolkata");
+    static final ZoneId INDIA = ZoneId.of("Asia/Kolkata");
     private static final double SEARCH_MARGIN_KM = 15;
 
     private final Train train;

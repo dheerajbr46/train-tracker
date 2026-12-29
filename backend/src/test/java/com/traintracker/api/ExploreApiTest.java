@@ -50,6 +50,29 @@ class ExploreApiTest {
     }
 
     @Test
+    void showsAStationAndTheTrainsFromIt() throws Exception {
+        mvc().perform(get("/api/stations?q=waran"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].code").value("WL"));
+        mvc().perform(get("/api/stations/WL/board"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.station.name").value("Warangal"))
+                .andExpect(jsonPath("$.trains[0].status").isString());
+        mvc().perform(get("/api/stations/NOWHERE/board")).andExpect(status().isNotFound());
+        mvc().perform(get("/api/stations/WL/trains-to/BZA"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.trains[0].departure").isNumber());
+    }
+
+    @Test
+    void saysHowLateATrainUsuallyIs() throws Exception {
+        mvc().perform(get("/api/trains/00001/usual-delays"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.stations[0].code").value("SC"));
+        mvc().perform(get("/api/trains/00001/incoming")).andExpect(status().isNotFound());
+    }
+
+    @Test
     void estimatesFaresButHasNoExactOnesForDemoTrains() throws Exception {
         mvc().perform(get("/api/explore/fares/00001?from=SC&to=BZA"))
                 .andExpect(status().isOk())

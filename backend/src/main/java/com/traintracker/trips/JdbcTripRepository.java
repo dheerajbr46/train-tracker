@@ -6,10 +6,12 @@ import org.springframework.stereotype.Repository;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Types;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 @Repository
@@ -26,10 +28,10 @@ public class JdbcTripRepository implements TripRepository {
         jdbc.sql("""
                         INSERT INTO trips (id, owner_hash, source, train_number, train_name, train_type, run_start,
                             boarding_code, boarding_name, destination_code, destination_name, distance_km, stage,
-                            scheduled_departure, scheduled_arrival, expected_departure, expected_arrival)
+                            scheduled_departure, scheduled_arrival, expected_departure, expected_arrival, leave_minutes)
                         VALUES (:id, :owner, :source, :number, :name, :type, :runStart,
                             :boardingCode, :boardingName, :destinationCode, :destinationName, :distance, :stage,
-                            :scheduledDeparture, :scheduledArrival, :expectedDeparture, :expectedArrival)
+                            :scheduledDeparture, :scheduledArrival, :expectedDeparture, :expectedArrival, :leaveMinutes)
                         """)
                 .param("id", trip.id())
                 .param("owner", trip.ownerHash())
@@ -48,6 +50,7 @@ public class JdbcTripRepository implements TripRepository {
                 .param("scheduledArrival", toDatabase(trip.scheduledArrival()))
                 .param("expectedDeparture", toDatabase(trip.expectedDeparture()))
                 .param("expectedArrival", toDatabase(trip.expectedArrival()))
+                .param("leaveMinutes", trip.leaveMinutes(), Types.INTEGER)
                 .update();
     }
 
@@ -62,8 +65,8 @@ public class JdbcTripRepository implements TripRepository {
                 .param("stage", trip.stage().name())
                 .param("expectedDeparture", toDatabase(trip.expectedDeparture()))
                 .param("expectedArrival", toDatabase(trip.expectedArrival()))
-                .param("actualDeparture", toDatabase(trip.actualDeparture()), java.sql.Types.TIMESTAMP_WITH_TIMEZONE)
-                .param("actualArrival", toDatabase(trip.actualArrival()), java.sql.Types.TIMESTAMP_WITH_TIMEZONE)
+                .param("actualDeparture", toDatabase(trip.actualDeparture()), Types.TIMESTAMP_WITH_TIMEZONE)
+                .param("actualArrival", toDatabase(trip.actualArrival()), Types.TIMESTAMP_WITH_TIMEZONE)
                 .param("id", trip.id())
                 .update();
     }
@@ -79,10 +82,45 @@ public class JdbcTripRepository implements TripRepository {
 
     @Override
     public List<Trip> findUnfinished(String source) {
-        return jdbc.sql("SELECT * FROM trips WHERE source = :source AND stage <> 'COMPLETED' ORDER BY scheduled_departure")
+        return jdbc.sql("SELECT * FROM trips WHERE source = :source AND stage NOT IN ('COMPLETED', 'CANCELLED') ORDER BY scheduled_departure")
                 .param("source", source)
                 .query(JdbcTripRepository::read)
                 .list();
+    }
+
+    @Override
+    public void updateAnnouncedPlatform(UUID id, String platform) {
+        jdbc.sql("UPDATE trips SET announced_platform = :platform WHERE id = :id")
+                .param("platform", platform)
+                .param("id", id)
+                .update();
+    }
+
+    @Override
+    public boolean updateLeaveMinutes(UUID id, String ownerHash, Integer minutes) {
+        return jdbc.sql("UPDATE trips SET leave_minutes = :minutes WHERE id = :id AND owner_hash = :owner")
+                .param("minutes", minutes, Types.INTEGER)
+                .param("id", id)
+                .param("owner", ownerHash)
+                .update() > 0;
+    }
+
+    @Override
+    public boolean updateShare(UUID id, String ownerHash, String shareHash) {
+        return jdbc.sql("UPDATE trips SET share_hash = :share WHERE id = :id AND owner_hash = :owner")
+                .param("share", shareHash, Types.VARCHAR)
+                .param("id", id)
+                .param("owner", ownerHash)
+                .update() > 0;
+    }
+
+    @Override
+    public Optional<Trip> findByShare(String shareHash, String source) {
+        return jdbc.sql("SELECT * FROM trips WHERE share_hash = :share AND source = :source")
+                .param("share", shareHash)
+                .param("source", source)
+                .query(JdbcTripRepository::read)
+                .optional();
     }
 
     @Override
@@ -102,7 +140,9 @@ public class JdbcTripRepository implements TripRepository {
                 row.getDouble("distance_km"), TripStage.valueOf(row.getString("stage")),
                 instant(row, "scheduled_departure"), instant(row, "scheduled_arrival"),
                 instant(row, "expected_departure"), instant(row, "expected_arrival"),
-                instant(row, "actual_departure"), instant(row, "actual_arrival"));
+                instant(row, "actual_departure"), instant(row, "actual_arrival"),
+                row.getString("announced_platform"), row.getObject("leave_minutes", Integer.class),
+                row.getString("share_hash"));
     }
 
     private static Instant instant(ResultSet row, String column) throws SQLException {

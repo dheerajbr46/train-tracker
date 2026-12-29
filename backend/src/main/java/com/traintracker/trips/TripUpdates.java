@@ -1,20 +1,21 @@
 package com.traintracker.trips;
 
+import com.traintracker.alerts.AlertService;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-/** Keeps trips up to date in the background. The data source decides how often this costs a request. */
+/** Keeps trips up to date and raises alerts in the background. The data source decides how often this costs a request. */
 @Component
 class TripUpdates {
 
-    private final TripService trips;
+    private final AlertService alerts;
 
-    TripUpdates(TripService trips) {
-        this.trips = trips;
+    TripUpdates(AlertService alerts) {
+        this.alerts = alerts;
     }
 
     @Scheduled(fixedDelayString = "${tracker.trip-update-interval}")
     void update() {
-        trips.updateAll();
+        alerts.update();
     }
 }

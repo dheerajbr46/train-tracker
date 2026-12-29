@@ -1,6 +1,8 @@
 package com.traintracker.trips;
 
+import com.traintracker.domain.Disruption;
 import com.traintracker.simulation.SimulatedTrainDataProvider;
+import com.traintracker.start.LateStartService;
 import com.traintracker.trips.TripService.Departure;
 import com.traintracker.trips.TripService.TrackedTrip;
 import org.junit.jupiter.api.Test;
@@ -25,7 +27,7 @@ class TripServiceTest {
 
     private final ManualClock clock = new ManualClock();
     private final TripService trips =
-            new TripService(new SimulatedTrainDataProvider(clock, 1), new InMemoryTripRepository());
+            service(new SimulatedTrainDataProvider(clock, 1));
 
     @Test
     void goesThroughEveryStageAndEndsInHistoryWithRealTimes() {
@@ -98,6 +100,44 @@ class TripServiceTest {
         assertTrue(!trips.remove("somebody else", mine.id()), "deleted another person's trip");
         assertTrue(trips.remove(ME, mine.id()), "could not delete own trip");
         assertEquals(0, trips.trips(ME).size());
+    }
+
+    @Test
+    void recordsACancelledTrainAsCancelled() {
+        SimulatedTrainDataProvider provider = new SimulatedTrainDataProvider(clock, 1);
+        Disruption cancelled = provider.disruptions(Duration.ZERO).stream()
+                .filter(change -> change.kind() == Disruption.Kind.CANCELLED)
+                .findFirst().orElseThrow();
+        String from = provider.findTrain(cancelled.number()).orElseThrow().origin().code();
+        String to = provider.findTrain(cancelled.number()).orElseThrow().destination().code();
+        Instant run = trips.departures(cancelled.number(), from).stream().map(Departure::runStart)
+                .filter(start -> start.atZone(ZoneId.of("Asia/Kolkata")).toLocalDate().equals(cancelled.startDate()))
+                .findFirst().orElseThrow();
+        trips.add(ME, cancelled.number(), run, from, to);
+
+        clock.now = run.minus(Duration.ofHours(5));
+        assertEquals(Disruption.Kind.CANCELLED, only().disruption().kind());
+        assertEquals(null, only().progress());
+        clock.now = run.plusSeconds(60);
+        assertEquals(TripStage.CANCELLED, only().trip().stage());
+        assertEquals(List.of(), trips.updateAll());
+    }
+
+    @Test
+    void sharesATripOnlyWhileItsOwnerWantsTo() {
+        Instant run = trips.departures(TRAIN, "WL").getFirst().runStart();
+        Trip trip = trips.add(ME, TRAIN, run, "WL", "KMT");
+
+        assertTrue(!trips.share("somebody else", trip.id(), "link"), "shared another person's trip");
+        assertTrue(trips.shared("link").isEmpty(), "visible before sharing");
+        trips.share(ME, trip.id(), "link");
+        assertEquals(trip.id(), trips.shared("link").orElseThrow().trip().id());
+        trips.share(ME, trip.id(), null);
+        assertTrue(trips.shared("link").isEmpty(), "visible after sharing stopped");
+    }
+
+    private static TripService service(SimulatedTrainDataProvider provider) {
+        return new TripService(provider, new InMemoryTripRepository(), new LateStartService(provider));
     }
 
     private TrackedTrip only() {

@@ -11,6 +11,7 @@ import com.traintracker.domain.TravelClass;
 import com.traintracker.fares.FareEstimator;
 import com.traintracker.tracking.TrainDataProvider;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -30,6 +31,7 @@ import java.util.stream.Collectors;
 public class ExploreService {
 
     public static final int PAGE_SIZE = 40;
+    private static final Duration DISRUPTIONS_MAX_AGE = Duration.ofMinutes(30);
     private static final ZoneId INDIA = ZoneId.of("Asia/Kolkata");
 
     private final TrainDataProvider provider;
@@ -98,7 +100,7 @@ public class ExploreService {
     }
 
     public List<Disruption> disruptions() {
-        return provider.disruptions().stream()
+        return provider.disruptions(DISRUPTIONS_MAX_AGE).stream()
                 .sorted(Comparator.comparing(Disruption::kind)
                         .thenComparing(Disruption::startDate, Comparator.nullsLast(Comparator.naturalOrder()))
                         .thenComparing(Disruption::number))

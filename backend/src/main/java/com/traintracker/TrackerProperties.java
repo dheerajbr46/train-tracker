@@ -5,10 +5,14 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import java.time.Duration;
 
 @ConfigurationProperties("tracker")
-public record TrackerProperties(Duration pushInterval, Source source, Simulation simulation, RailRadar railradar) {
+public record TrackerProperties(Duration pushInterval, Source source, Simulation simulation, RailRadar railradar, Push push) {
 
     public enum Source {
         DEMO, RAILRADAR
+    }
+
+    /** @param contact website or mailto address where a push service can reach whoever runs the app */
+    public record Push(String contact) {
     }
 
     public record Simulation(double clockRate) {

@@ -17,6 +17,9 @@ tracker:
   push-interval: 2s
   # How often saved trips are checked. This does not decide how often RailRadar is asked.
   trip-update-interval: 10s
+  push:
+    # Where the makers of the browsers can reach you if the alerts cause trouble.
+    contact: ${PUSH_CONTACT:https://github.com/dheerajbr46/train-tracker}
   simulation:
     # Simulated minutes per real minute. Use 1 for real-life speed.
     clock-rate: 20

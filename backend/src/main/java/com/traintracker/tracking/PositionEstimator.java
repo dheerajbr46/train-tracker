@@ -30,7 +30,9 @@ public final class PositionEstimator {
         Timetable timetable = new Timetable(train);
         Observation latest = journey.latest();
 
-        Duration delay = latest == null ? Duration.ZERO : delayAt(journey, timetable, latest);
+        Duration delay = latest == null ? Duration.ZERO
+                : isHeldAtOrigin(journey, latest, now) ? Duration.between(journey.scheduledStart(), now).plusSeconds(1)
+                : delayAt(journey, timetable, latest);
         Duration effective = Duration.between(journey.scheduledStart(), now).minus(delay);
 
         double km = timetable.kmAt(effective);
@@ -44,6 +46,16 @@ public final class PositionEstimator {
         return new TrainPosition(status, quality(train, latest, now), km, speed, delay, now,
                 latest == null ? null : latest.observedAt(), nextStop,
                 stopTimes(journey, delay));
+    }
+
+    /**
+     * A train still at its first station after its time has something holding it there. It stays put until a
+     * report says it left, rather than setting off on the map after every report.
+     */
+    private static boolean isHeldAtOrigin(Journey journey, Observation latest, Instant now) {
+        return latest.km() <= journey.train().origin().km()
+                && latest.observedAt().isAfter(journey.scheduledStart())
+                && !now.isAfter(latest.observedAt().plus(ESTIMATE_LIMIT));
     }
 
     /** Positive when late. A train waiting inside its scheduled halt is on time. */

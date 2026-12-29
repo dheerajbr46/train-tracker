@@ -13,6 +13,7 @@ import java.time.Instant;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PositionEstimatorTest {
 
@@ -58,6 +59,14 @@ class PositionEstimatorTest {
     @Test
     void overstayingAHaltIsADelay() {
         assertEquals(Duration.ofMinutes(7), at(72, seen(60, 72)).delay());
+    }
+
+    @Test
+    void staysAtItsFirstStationUntilSomebodySeesItLeave() {
+        TrainPosition held = at(50, seen(0, 40));
+        assertEquals(TrainStatus.NOT_STARTED, held.status());
+        assertEquals(0, held.km(), 0.01);
+        assertTrue(held.delay().toMinutes() >= 50, "only " + held.delay());
     }
 
     @Test

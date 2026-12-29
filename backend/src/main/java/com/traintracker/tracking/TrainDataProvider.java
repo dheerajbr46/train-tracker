@@ -1,14 +1,19 @@
 package com.traintracker.tracking;
 
+import com.traintracker.domain.BoardEntry;
+import com.traintracker.domain.Connection;
 import com.traintracker.domain.Disruption;
 import com.traintracker.domain.Journey;
 import com.traintracker.domain.MapTrain;
 import com.traintracker.domain.Snapshot;
+import com.traintracker.domain.Station;
 import com.traintracker.domain.Train;
 import com.traintracker.domain.TrainListing;
 import com.traintracker.domain.TravelClass;
+import com.traintracker.domain.UsualDelays;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -46,8 +51,24 @@ public interface TrainDataProvider {
     /** Where the trains were over the last day, oldest first, as far back as is known. */
     List<Snapshot> recentSnapshots();
 
-    /** Runs that are cancelled or changed, around today. */
-    List<Disruption> disruptions();
+    /**
+     * Runs that are cancelled or changed, around today.
+     *
+     * @param maxAge how old the answer may be. The longer, the fewer requests it costs.
+     */
+    List<Disruption> disruptions(Duration maxAge);
+
+    /** Every station. */
+    List<Station> stations();
+
+    /** Trains at a station around now. */
+    List<BoardEntry> stationBoard(String code);
+
+    /** Trains from one station to another, for the next day or so. */
+    List<Connection> trainsBetween(String from, String to);
+
+    /** How late a train usually is, or empty if the source has no history for it. */
+    Optional<UsualDelays> usualDelays(String number);
 
     /** The real price of one adult's ticket in rupees, or empty if the source has none. */
     default Optional<Integer> fare(String number, String from, String to, TravelClass travelClass, LocalDate date) {
