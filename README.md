@@ -15,6 +15,8 @@ trip to know when it reaches your station.
 
 *Part of a day played back, with demo trains on a plain background. With a Google Maps key, the real map appears.*
 
+**[Watch the full demo](docs/walkthrough.mp4)** (4 minutes, no sound): every feature, with demo trains sped up on a simple map.
+
 ## Why this exists
 
 Flightradar24 makes following a flight a pleasure: open the map, tap a plane, and you know everything. Checking a train in
