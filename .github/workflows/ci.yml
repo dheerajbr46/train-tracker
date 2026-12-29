@@ -47,3 +47,22 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t train-tracker .
+      # On another port and with little memory, as a small host would run it.
+      - run: docker run -d --name app -e PORT=10000 -p 10000:10000 --memory 512m train-tracker
+      - name: Check that it serves the page, the trains and saved trips
+        run: |
+          for i in $(seq 60); do curl -fs localhost:10000/actuator/health && break; sleep 2; done
+          curl -fs localhost:10000/ | grep -q 'id="root"'
+          curl -fs localhost:10000/manifest.webmanifest | grep -q 'Train tracker'
+          curl -fs localhost:10000$(curl -fs localhost:10000/ | grep -o '/assets/[^"]*\.js' | head -1) > /dev/null
+          curl -fs localhost:10000/api/explore/overview | grep -q '"running"'
+          curl -fs -H 'X-Traveller-Key: 0123456789abcdef0123456789abcdef' localhost:10000/api/trips
+          curl -s -H 'Accept-Encoding: gzip' -D - -o /dev/null localhost:10000/api/explore/replay | grep -qi 'content-encoding: gzip'
+          timeout 5 curl -sN localhost:10000/api/trains/00001/live | grep -q -m1 'nextStopIndex'
+      - if: failure()
+        run: docker logs app

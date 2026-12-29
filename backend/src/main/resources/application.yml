@@ -32,6 +32,8 @@ tracker:
       far-from-station: ${RAILRADAR_REFRESH_FAR:10m}
 
 server:
+  # Hosts choose the port.
+  port: ${PORT:8080}
   compression:
     enabled: true
     # Everything but the live stream, which must not be held back.

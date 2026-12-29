@@ -86,7 +86,9 @@ Demo time runs 20 times faster than real life. Change `clock-rate` in `backend/s
 whole trip in minutes, or to 1 for real speed.
 
 **On your phone:** on the same Wi-Fi, run `npm run dev -- --host` and open the "Network" address it prints. Sharing your location
-and installing it like an app need `https`, so those will work once it is hosted.
+and installing it like an app need `https`, so those work once it is hosted.
+
+**Put it online:** [one Docker image, free to host with demo trains](docs/hosting.md).
 
 **Tests:** `mvn verify` in `backend`, and `npm test` in `frontend`.
 
@@ -162,7 +164,7 @@ Trips are stored in `backend/data`, with nothing to install. To host the app, us
 
 **Next**
 1. **Measure accuracy:** compare predicted and actual arrivals of 5 to 10 trains with the official enquiry service.
-2. **Host it**, so it works away from home and installs like an app on iPhone and Android.
+2. **Host it.** It is [packaged and ready](docs/hosting.md), and will then install like an app on iPhone and Android.
 3. **Alerts:** running late, approaching your station, platform changed, destination soon.
 4. **A proper history page:** distance, hours on trains and how late they were.
 5. **Leave-by reminders:** when to set off for the station, based on where the train is.

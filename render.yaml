@@ -1,0 +1,14 @@
+# Lets Render set the app up by itself. See docs/hosting.md.
+services:
+  - type: web
+    name: train-tracker
+    runtime: docker
+    plan: free
+    region: singapore # The closest one to India.
+    healthCheckPath: /actuator/health
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: TRACKER_SOURCE
+        value: demo
+      - key: VITE_GOOGLE_MAPS_API_KEY
+        sync: false # Render asks for it.
