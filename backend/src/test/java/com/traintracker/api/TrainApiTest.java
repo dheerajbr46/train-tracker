@@ -39,6 +39,15 @@ class TrainApiTest {
     }
 
     @Test
+    void listsOneKindOfTrainInAnArea() throws Exception {
+        mvc().perform(get("/api/trains/map?south=6&west=68&north=36&east=98&type=RAJDHANI,MEMU"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.trains[0].type").value("RAJDHANI"));
+        mvc().perform(get("/api/trains/map?south=6&west=68&north=36&east=98&type=ROCKET"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void describesATrain() throws Exception {
         mvc().perform(get("/api/trains/00001"))
                 .andExpect(status().isOk())

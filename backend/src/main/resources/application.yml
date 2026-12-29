@@ -31,6 +31,12 @@ tracker:
       normal: ${RAILRADAR_REFRESH_NORMAL:5m}
       far-from-station: ${RAILRADAR_REFRESH_FAR:10m}
 
+server:
+  compression:
+    enabled: true
+    # Everything but the live stream, which must not be held back.
+    mime-types: application/json
+
 management:
   endpoints:
     web:

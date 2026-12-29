@@ -68,13 +68,37 @@ class SimulatedJourneyTest {
 
     @Test
     void showsTrainsInTheVisibleAreaOnly() {
-        MapView india = tracking.trainsIn(new Area(6, 68, 36, 98));
+        MapView india = tracking.trainsIn(new Area(6, 68, 36, 98), Set.of());
         Area hyderabad = new Area(16.5, 77.5, 18.5, 79.5);
-        MapView local = tracking.trainsIn(hyderabad);
+        MapView local = tracking.trainsIn(hyderabad, Set.of());
 
         assertTrue(india.total() > 60, "only " + india.total());
         assertTrue(local.total() > 0 && local.total() < india.total());
         assertTrue(local.trains().stream().allMatch(train -> hyderabad.contains(train.location())));
+    }
+
+    @Test
+    void showsOnlyTheKindsAskedFor() {
+        MapView view = tracking.trainsIn(new Area(6, 68, 36, 98), Set.of(TrainType.RAJDHANI));
+
+        assertTrue(view.total() > 0);
+        assertTrue(view.trains().stream().allMatch(train -> train.type() == TrainType.RAJDHANI));
+    }
+
+    @Test
+    void replaysALittleMovementAtATimeUpToNow() {
+        var snapshots = new SimulatedTrainDataProvider(clock, 1).recentSnapshots();
+
+        assertEquals(clock.instant(), snapshots.getLast().at());
+        assertEquals(Duration.ofHours(24), Duration.between(snapshots.getFirst().at(), snapshots.getLast().at()));
+        for (int i = 1; i < snapshots.size(); i++) {
+            var before = snapshots.get(i - 1).trains().stream()
+                    .collect(java.util.stream.Collectors.toMap(train -> train.number(), train -> train.location()));
+            snapshots.get(i).trains().forEach(train -> {
+                var was = before.get(train.number());
+                assertTrue(was == null || was.distanceKmTo(train.location()) < 60, "train " + train.number() + " jumped");
+            });
+        }
     }
 
     private static final class ManualClock extends Clock {

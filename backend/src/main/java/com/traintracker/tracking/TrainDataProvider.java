@@ -1,12 +1,16 @@
 package com.traintracker.tracking;
 
+import com.traintracker.domain.Disruption;
 import com.traintracker.domain.Journey;
 import com.traintracker.domain.MapTrain;
+import com.traintracker.domain.Snapshot;
 import com.traintracker.domain.Train;
 import com.traintracker.domain.TrainListing;
+import com.traintracker.domain.TravelClass;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -15,6 +19,9 @@ import java.util.Optional;
  * interface; nothing else has to change.
  */
 public interface TrainDataProvider {
+
+    /** Every train in the timetable, running or not. */
+    List<TrainListing> allTrains();
 
     /** Trains matching a number, name or, where the source allows it, station. Best matches first. */
     List<TrainListing> search(String query, int limit);
@@ -35,6 +42,17 @@ public interface TrainDataProvider {
 
     /** Every train running now. Positions may be rougher than those from {@link #currentJourney}. */
     List<MapTrain> runningTrains();
+
+    /** Where the trains were over the last day, oldest first, as far back as is known. */
+    List<Snapshot> recentSnapshots();
+
+    /** Runs that are cancelled or changed, around today. */
+    List<Disruption> disruptions();
+
+    /** The real price of one adult's ticket in rupees, or empty if the source has none. */
+    default Optional<Integer> fare(String number, String from, String to, TravelClass travelClass, LocalDate date) {
+        return Optional.empty();
+    }
 
     /** The clock this source's timestamps are on. A real source uses the system clock. */
     default Clock clock() {

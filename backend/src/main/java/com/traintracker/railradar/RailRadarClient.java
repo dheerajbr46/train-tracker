@@ -31,6 +31,11 @@ public final class RailRadarClient implements RailRadarApi {
     }
 
     @Override
+    public List<DirectoryItem> directory() {
+        return get(new ParameterizedTypeReference<>() { }, "/v1/lookup/trains/filter");
+    }
+
+    @Override
     public Map<String, String> trainNames() {
         return get(new ParameterizedTypeReference<>() { }, "/v1/lookup/trains");
     }
@@ -55,6 +60,18 @@ public final class RailRadarClient implements RailRadarApi {
     @Override
     public List<MapItem> runningTrains() {
         return get(new ParameterizedTypeReference<>() { }, "/v1/legacy/trains/live-map");
+    }
+
+    @Override
+    public Exceptions exceptions() {
+        return get(new ParameterizedTypeReference<>() { }, "/v1/trains/exceptions");
+    }
+
+    @Override
+    public Fare fare(String number, String from, String to, String classCode, LocalDate date) {
+        return get(new ParameterizedTypeReference<>() { },
+                "/v1/trains/{number}/fare?source={from}&destination={to}&classCode={class}&journeyDate={date}",
+                number, from, to, classCode, date);
     }
 
     private <T> T get(ParameterizedTypeReference<Envelope<T>> type, String path, Object... variables) {

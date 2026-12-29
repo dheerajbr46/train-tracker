@@ -1,5 +1,7 @@
 package com.traintracker;
 
+import com.traintracker.explore.ExploreService;
+import com.traintracker.fares.FareEstimator;
 import com.traintracker.railradar.RailRadarClient;
 import com.traintracker.railradar.RailRadarTrainDataProvider;
 import com.traintracker.simulation.SimulatedTrainDataProvider;
@@ -29,6 +31,11 @@ public class TrackingConfiguration {
     @Bean
     TrackingService trackingService(TrainDataProvider provider) {
         return new TrackingService(provider, new PositionEstimator());
+    }
+
+    @Bean
+    ExploreService exploreService(TrainDataProvider provider) {
+        return new ExploreService(provider, new FareEstimator());
     }
 
     @Bean

@@ -10,6 +10,9 @@ import java.util.Map;
 /** The parts of the RailRadar API this app uses. See https://railradar.in/docs. Each call uses quota. */
 public interface RailRadarApi {
 
+    /** Every train, in one request. */
+    List<DirectoryItem> directory();
+
     /** Every train number and its name. */
     Map<String, String> trainNames();
 
@@ -22,6 +25,34 @@ public interface RailRadarApi {
 
     /** Every train running now, in one request. */
     List<MapItem> runningTrains();
+
+    /** Every cancelled or changed run around today, in one request. */
+    Exceptions exceptions();
+
+    Fare fare(String number, String from, String to, String classCode, LocalDate date);
+
+    record DirectoryItem(
+            @JsonProperty("train_number") String number,
+            @JsonProperty("train_name") String name,
+            @JsonProperty("train_type") String type,
+            @JsonProperty("source_station_name") String from,
+            @JsonProperty("destination_station_name") String to,
+            @JsonProperty("distance_km") Double km,
+            @JsonProperty("travel_time_minutes") Double minutes) {
+    }
+
+    record Exceptions(List<ExceptionItem> trains) {
+    }
+
+    record ExceptionItem(String trainNumber, String trainName, String trainType, LocalDate startDate,
+                         String sourceStationName, String destinationStationName, String primaryType, String message) {
+    }
+
+    record Fare(FareBreakdown breakdown) {
+    }
+
+    record FareBreakdown(Double totalFare) {
+    }
 
     record Details(TrainInfo train, List<RouteStop> route) {
     }

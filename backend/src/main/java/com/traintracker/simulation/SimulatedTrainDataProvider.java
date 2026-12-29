@@ -1,9 +1,11 @@
 package com.traintracker.simulation;
 
 import com.traintracker.domain.ActualTimes;
+import com.traintracker.domain.Disruption;
 import com.traintracker.domain.Journey;
 import com.traintracker.domain.MapTrain;
 import com.traintracker.domain.Observation;
+import com.traintracker.domain.Snapshot;
 import com.traintracker.domain.Stop;
 import com.traintracker.domain.Timetable;
 import com.traintracker.domain.TrackLine;
@@ -17,6 +19,9 @@ import com.traintracker.tracking.TrainStatus;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -36,6 +41,9 @@ public final class SimulatedTrainDataProvider implements TrainDataProvider {
     private static final Duration WAIT_BEFORE_START = Duration.ofMinutes(10);
     private static final double NO_SIGNAL_FROM = 0.45;
     private static final double NO_SIGNAL_TO = 0.58;
+    private static final Duration REPLAY = Duration.ofHours(24);
+    private static final Duration REPLAY_STEP = Duration.ofMinutes(20);
+    private static final ZoneId INDIA = ZoneId.of("Asia/Kolkata");
 
     private final Map<String, Train> trains = new LinkedHashMap<>();
     private final Map<String, TrackLine> lines = new HashMap<>();
@@ -58,13 +66,22 @@ public final class SimulatedTrainDataProvider implements TrainDataProvider {
     }
 
     @Override
+    public List<TrainListing> allTrains() {
+        return trains.values().stream().map(SimulatedTrainDataProvider::listing).toList();
+    }
+
+    private static TrainListing listing(Train train) {
+        return new TrainListing(train.number(), train.name(), train.type(), train.origin().name(),
+                train.destination().name(), train.destination().km(), (int) train.destination().arrival().toMinutes());
+    }
+
+    @Override
     public List<TrainListing> search(String query, int limit) {
         String needle = query.toLowerCase(Locale.ROOT);
         return trains.values().stream()
                 .filter(train -> matches(train, needle))
                 .limit(limit)
-                .map(train -> new TrainListing(train.number(), train.name(), train.type(),
-                        train.origin().name(), train.destination().name()))
+                .map(SimulatedTrainDataProvider::listing)
                 .toList();
     }
 
@@ -118,6 +135,45 @@ public final class SimulatedTrainDataProvider implements TrainDataProvider {
         TrackLine line = lines.get(train.number());
         return Optional.of(new MapTrain(train.number(), train.name(), train.type(), line.pointAt(position.km()),
                 line.headingAt(position.km()), train.stops().get(position.nextStopIndex()).name()));
+    }
+
+    @Override
+    public List<Snapshot> recentSnapshots() {
+        Instant now = clock.instant();
+        List<Snapshot> snapshots = new ArrayList<>();
+        for (Instant at = now.minus(REPLAY); !at.isAfter(now); at = at.plus(REPLAY_STEP)) {
+            Instant moment = at;
+            snapshots.add(new Snapshot(at, trains.values().stream()
+                    .flatMap(train -> positionAt(train, moment).stream()).toList()));
+        }
+        return snapshots;
+    }
+
+    private Optional<MapTrain> positionAt(Train train, Instant at) {
+        double km = actualKm(train, Duration.between(scheduledStart(train, at), at));
+        if (km <= 0 || km >= train.destination().km()) {
+            return Optional.empty();
+        }
+        TrackLine line = lines.get(train.number());
+        return Optional.of(new MapTrain(train.number(), train.name(), train.type(), line.pointAt(km),
+                line.headingAt(km), null));
+    }
+
+    /** All for tomorrow, so that no train is both cancelled and moving on the map. */
+    @Override
+    public List<Disruption> disruptions() {
+        LocalDate tomorrow = LocalDate.ofInstant(clock.instant(), INDIA).plusDays(1);
+        List<Train> all = List.copyOf(trains.values());
+        return List.of(
+                disruption(all.get(40), tomorrow, Disruption.Kind.CANCELLED, "Track work"),
+                disruption(all.get(97), tomorrow, Disruption.Kind.CANCELLED, "Fog"),
+                disruption(all.get(19), tomorrow, Disruption.Kind.DIVERTED, "Runs on another route because of track work"),
+                disruption(all.get(6), tomorrow, Disruption.Kind.RESCHEDULED, "Leaves 2 hours later than usual"));
+    }
+
+    private static Disruption disruption(Train train, LocalDate date, Disruption.Kind kind, String message) {
+        return new Disruption(train.number(), train.name(), train.type(), train.origin().name(),
+                train.destination().name(), date, kind, message);
     }
 
     @Override
