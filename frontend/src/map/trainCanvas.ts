@@ -1,5 +1,6 @@
 import type { LatLng } from '../api/trains';
 import { groupOf } from '../icons/trainGroups';
+import { trainIconImage } from '../icons/iconSvg';
 import type { TrainType } from '../icons/trainTypes';
 import { toWorld } from './mercator';
 
@@ -16,6 +17,8 @@ export interface CanvasTrain {
 /** How far from a train a click still counts, in pixels. Fingers need more room than a mouse. */
 const REACH = window.matchMedia('(pointer: coarse)').matches ? 24 : 14;
 const TAIL_OPACITY = [0.75, 0.45, 0.2];
+/** From about the size of a state on screen, there's room for each train's own icon instead of an arrow. */
+const ICONS_FROM_ZOOM = 6.5;
 const REFERENCE = { lat: 0, lng: 80 };
 
 /**
@@ -115,7 +118,10 @@ export class TrainCanvas {
       const train = trains[index]!;
       const { x, y } = this.points[index]!;
       if (x < -20 || y < -20 || x > width + 20 || y > height + 20) continue;
-      drawTrain(context, train, x, y, train.number === this.hovered ? size * 1.7 : size);
+      const icon = zoom >= ICONS_FROM_ZOOM ? trainIconImage(train.type) : null;
+      const larger = train.number === this.hovered ? 1.4 : 1;
+      if (icon) drawIcon(context, icon, train, x, y, larger);
+      else drawTrain(context, train, x, y, size * larger);
     }
     if (this.hovered) this.placeTip();
   }
@@ -149,6 +155,29 @@ export class TrainCanvas {
     this.tip.hidden = !point;
     if (point) this.tip.style.translate = `${point.x}px ${point.y}px`;
   }
+}
+
+/** The same icon and pointer as when few trains are shown. */
+function drawIcon(context: CanvasRenderingContext2D, icon: HTMLImageElement, train: CanvasTrain, x: number, y: number, scale: number): void {
+  context.save();
+  context.translate(x, y);
+  context.scale(scale, scale);
+  context.save();
+  context.rotate((train.heading * Math.PI) / 180);
+  context.beginPath();
+  context.moveTo(0, -25);
+  context.lineTo(5, -14);
+  context.lineTo(-5, -14);
+  context.closePath();
+  context.lineJoin = 'round';
+  context.lineWidth = 3;
+  context.strokeStyle = '#161616';
+  context.stroke();
+  context.fillStyle = '#f7c600';
+  context.fill();
+  context.restore();
+  context.drawImage(icon, -11, -13, 22, 26);
+  context.restore();
 }
 
 /** An arrow pointing the way the train goes. Locals are round, as they turn back and forth all day. */

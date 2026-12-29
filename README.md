@@ -32,7 +32,7 @@ It is also a place to practise good engineering: starting small, keeping the des
 
 **On the map**
 - Shows the trains near you if you share your location, or all of India if you don't. Many trains appear as small arrows in
-  their direction of travel, and turn into detailed icons as you zoom in. Point at one for its name, and tap to open it.
+  their direction of travel, and turn into each train's own icon as you zoom in. "Train types" explains them all. Point at one for its name, and tap to open it.
 - Shows only the kinds you choose, such as Vande Bharat or city locals.
 - Moves a train smoothly along its real route, at its real speed. Light runs along the track ahead of a moving train, so you
   can see it's running even when zoomed out.

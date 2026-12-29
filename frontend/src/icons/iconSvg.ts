@@ -46,6 +46,24 @@ const FACES: Record<Face, (style: TrainTypeStyle) => string> = {
     <path d="M10 34h24v4H10z" fill="${band}"/>`,
 };
 
+const images = new Map<TrainType, HTMLImageElement>();
+
+/** The icon as a picture for drawing on a canvas, or null until the browser has it ready. */
+export function trainIconImage(type: TrainType): HTMLImageElement | null {
+  let image = images.get(type);
+  if (!image) {
+    image = new Image();
+    // On its own, a picture has neither the page's styles nor its font, and needs a size and a namespace.
+    const style = '<style>.shell{stroke:#161616;stroke-width:1.5}text{font:700 13px system-ui,sans-serif}</style>';
+    const svg = trainIconSvg(type)
+      .replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="132" height="156" ')
+      .replace('>', `>${style}`);
+    image.src = `data:image/svg+xml,${encodeURIComponent(svg)}`;
+    images.set(type, image);
+  }
+  return image.complete && image.naturalWidth > 0 ? image : null;
+}
+
 /** The icon as SVG markup. Built only from the fixed table above, so it is safe to insert as HTML. */
 export function trainIconSvg(type: TrainType): string {
   const style = TRAIN_TYPES[type] ?? TRAIN_TYPES.OTHER;

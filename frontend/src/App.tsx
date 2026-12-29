@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { fetchReplay } from './api/explore';
 import type { Area } from './api/trains';
 import { Explore } from './components/Explore';
+import { Legend } from './components/Legend';
 import { MapFilter } from './components/MapFilter';
 import { MyTrips } from './components/MyTrips';
 import { NearbyTrains } from './components/NearbyTrains';
@@ -120,10 +121,15 @@ export function App() {
         <TrainSearch onSelect={select} />
         {!number && <MapFilter filter={filter} onChange={setFilter} />}
         {replay.player && <ReplayBar player={replay.player} onClose={replay.close} />}
-        {!number && !replay.player && location.status !== 'found' && (
-          <button className="map-button" onClick={locate} disabled={location.status === 'asking'}>
-            {location.status === 'asking' ? 'Finding you…' : 'Trains near me'}
-          </button>
+        {!number && !replay.player && (
+          <div className="map-actions">
+            {location.status !== 'found' && (
+              <button className="map-button" onClick={locate} disabled={location.status === 'asking'}>
+                {location.status === 'asking' ? 'Finding you…' : 'Trains near me'}
+              </button>
+            )}
+            <Legend />
+          </div>
         )}
         {number && update && (
           <button className="map-button" aria-pressed={following} onClick={() => setFollowing(!following)}>
