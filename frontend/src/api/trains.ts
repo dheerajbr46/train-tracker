@@ -56,6 +56,8 @@ export interface MapView {
   trains: MapTrain[];
   /** Trains in the area, which can be more than are listed. */
   total: number;
+  /** How fast the trains' clock runs compared with real time. */
+  clockRate: number;
 }
 
 /** One live update. All times are epoch milliseconds on the server's clock. */
@@ -76,13 +78,15 @@ export function searchTrains(query: string, signal: AbortSignal): Promise<TrainS
   return getJson(`/api/trains?q=${encodeURIComponent(query)}`, { signal });
 }
 
-export function fetchMapTrains(area: Area, signal: AbortSignal): Promise<MapView> {
+/** @param types only these kinds, or all if empty */
+export function fetchMapTrains(area: Area, types: TrainType[], signal: AbortSignal): Promise<MapView> {
   // Rounded outwards to about a kilometre, so the server learns no more than it needs.
   const query = new URLSearchParams({
     south: (Math.floor(area.south * 100) / 100).toString(),
     west: (Math.floor(area.west * 100) / 100).toString(),
     north: (Math.ceil(area.north * 100) / 100).toString(),
     east: (Math.ceil(area.east * 100) / 100).toString(),
+    type: types.join(','),
   });
   return getJson(`/api/trains/map?${query}`, { signal });
 }

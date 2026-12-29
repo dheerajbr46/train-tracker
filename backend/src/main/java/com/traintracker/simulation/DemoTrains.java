@@ -278,9 +278,14 @@ final class DemoTrains {
             new Demo(TrainType.TOURIST, "Tourist Train", 60),
             new Demo(TrainType.HERITAGE, "Heritage Steam", 30));
 
-    private static final Set<TrainType> EVERYDAY = EnumSet.of(TrainType.VANDE_BHARAT, TrainType.RAJDHANI,
-            TrainType.SUPERFAST, TrainType.EXPRESS, TrainType.INTERCITY, TrainType.PASSENGER, TrainType.MEMU);
+    private static final Set<TrainType> EVERYDAY = EnumSet.of(TrainType.VANDE_BHARAT,
+            TrainType.VANDE_BHARAT_SLEEPER, TrainType.AMRIT_BHARAT, TrainType.RAJDHANI, TrainType.SHATABDI,
+            TrainType.DURONTO, TrainType.HUMSAFAR, TrainType.SUPERFAST, TrainType.EXPRESS, TrainType.INTERCITY,
+            TrainType.SPECIAL, TrainType.PASSENGER, TrainType.MEMU, TrainType.DEMU);
     private static final int TRAINS_PER_LINE = 14;
+
+    /** How many trains come first, one of every type. */
+    static final int ONE_OF_EACH = DEMOS.size();
 
     private DemoTrains() {
     }

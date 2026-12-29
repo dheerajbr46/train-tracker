@@ -37,7 +37,7 @@ import java.util.stream.Stream;
 public final class SimulatedTrainDataProvider implements TrainDataProvider {
 
     private static final Duration REPORT_EVERY = Duration.ofMinutes(3);
-    private static final Duration TURNAROUND = Duration.ofMinutes(40);
+    private static final Duration TURNAROUND = Duration.ofHours(2);
     private static final Duration WAIT_BEFORE_START = Duration.ofMinutes(10);
     private static final double NO_SIGNAL_FROM = 0.45;
     private static final double NO_SIGNAL_TO = 0.58;
@@ -228,11 +228,12 @@ public final class SimulatedTrainDataProvider implements TrainDataProvider {
         return times;
     }
 
-    /** Trains are already under way at the start, spread out along their routes. */
+    /** Trains are already under way at the start, spread out along their routes. After the first few, some rest. */
     private static Duration headStart(Train train) {
         int index = Integer.parseInt(train.number()) - 1;
         double fraction = (0.12 + index * 0.618034) % 1;
-        return Duration.ofMinutes(Math.round(fraction * train.destination().arrival().toMinutes()));
+        Duration spread = index < DemoTrains.ONE_OF_EACH ? train.destination().arrival() : cycle(train);
+        return Duration.ofMinutes(Math.round(fraction * spread.toMinutes()));
     }
 
     private Observation latestReport(Train train, Instant start, Instant now) {

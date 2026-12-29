@@ -1,22 +1,30 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Area, LatLng, MapTrain, PositionUpdate, TrainDetails } from '../api/trains';
-import { MAP_UPDATE_MS } from '../tracking/useMapTrains';
+import type { Area, LatLng, MapView, PositionUpdate, TrainDetails } from '../api/trains';
+import type { ReplayPlayer } from '../explore/replayPlayer';
+import { mapUpdateMs } from '../tracking/useMapTrains';
 import { followZoom } from './followZoom';
 import { loadGoogleMaps, mapId, mapsKey } from './googleMaps';
 import { MapTrainsLayer } from './mapTrainsLayer';
 import { SelectedTrainLayer } from './selectedTrainLayer';
+import { TrainCanvas } from './trainCanvas';
 
 const INDIA = { south: 7.5, west: 68, north: 35.5, east: 97.5 };
+/** Keeps the north clear of the search box and the filter. */
+const INDIA_PADDING = { top: 90, right: 0, bottom: 0, left: 0 };
 const NEARBY_ZOOM = 9;
 
 interface Props {
   selected: string | null;
   details: TrainDetails | null;
   update: PositionUpdate | null;
-  trains: MapTrain[];
+  view: MapView | null;
+  /** Shown instead of the live trains. */
+  replay: ReplayPlayer | null;
   userPosition: LatLng | null;
   /** Code of a station to label on the chosen train's route. */
   pinnedStation: string | null;
+  /** Change this to zoom out to the whole country. */
+  countryView: number;
   following: boolean;
   onFollowingChange: (following: boolean) => void;
   onAreaChange: (area: Area) => void;
@@ -24,7 +32,7 @@ interface Props {
 }
 
 export function TrainMap(props: Props) {
-  const { selected, details, update, trains, userPosition, pinnedStation, following, onFollowingChange, onAreaChange, onSelect } = props;
+  const { selected, details, update, view, replay, userPosition, pinnedStation, countryView, following, onFollowingChange, onAreaChange, onSelect } = props;
   const clockRate = update?.clockRate ?? 1;
   const container = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<google.maps.Map | null>(null);
@@ -47,6 +55,9 @@ export function TrainMap(props: Props) {
           zoomControl: true,
           clickableIcons: false,
           gestureHandling: 'greedy',
+          // Trains are drawn for a flat map with north at the top.
+          tiltInteractionEnabled: false,
+          headingInteractionEnabled: false,
           colorScheme: google.maps.ColorScheme.FOLLOW_SYSTEM,
         });
         listeners.push(
@@ -56,7 +67,7 @@ export function TrainMap(props: Props) {
             if (bounds) onAreaChange(bounds.toJSON());
           }),
         );
-        created.fitBounds(INDIA, 0);
+        created.fitBounds(INDIA, INDIA_PADDING);
         setMap(created);
       })
       .catch(() => {
@@ -70,16 +81,33 @@ export function TrainMap(props: Props) {
 
   // All trains, shown until one is chosen.
   useEffect(() => {
-    if (!map || selected) return;
-    const layer = new MapTrainsLayer(map, MAP_UPDATE_MS, onSelect);
+    if (!map || selected || replay) return;
+    const layer = new MapTrainsLayer(map, onSelect);
     trainsLayer.current = layer;
     return () => {
       layer.destroy();
       trainsLayer.current = null;
     };
-  }, [map, selected, onSelect]);
+  }, [map, selected, replay, onSelect]);
 
-  useEffect(() => trainsLayer.current?.show(trains), [map, selected, trains]);
+  useEffect(() => {
+    if (view) trainsLayer.current?.show(view.trains, mapUpdateMs(view));
+  }, [map, selected, replay, view]);
+
+  useEffect(() => {
+    if (!map || !replay) return;
+    map.fitBounds(INDIA, INDIA_PADDING);
+    const canvas = new TrainCanvas(map, onSelect);
+    const stop = replay.onTick(() => canvas.draw(replay.trains()));
+    return () => {
+      stop();
+      canvas.destroy();
+    };
+  }, [map, replay, onSelect]);
+
+  useEffect(() => {
+    if (countryView > 0) map?.fitBounds(INDIA, INDIA_PADDING);
+  }, [map, countryView]);
 
   // The chosen train.
   useEffect(() => {

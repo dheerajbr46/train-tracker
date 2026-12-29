@@ -6,6 +6,7 @@ import { TRAIN_TYPES } from '../icons/trainTypes';
 import { clockTime, delayLabel, duration, haltLabel, trustLabel } from '../tracking/format';
 import { APPROACHING_MS, currentStop } from '../tracking/stationLabel';
 import { AddTrip } from './AddTrip';
+import { Fares } from './Fares';
 
 interface Props {
   details: TrainDetails;
@@ -34,6 +35,7 @@ export function TrainPanel(props: Props) {
         !trip && <button className="add-trip-button" onClick={() => setAdding(true)}>Add to my trips</button>
       )}
       {update ? <LiveStatus {...props} update={update} /> : <p className="muted">Waiting for a position. This train may not be running right now.</p>}
+      <Fares train={details} initialFrom={trip?.boarding.code} initialTo={trip?.destination.code} />
     </>
   );
 }

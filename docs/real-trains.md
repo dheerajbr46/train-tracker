@@ -8,9 +8,12 @@ The free plan has 500 requests a month and is for non-commercial use only.
 
 | What happens | Requests |
 |---|---|
-| Loading the list of trains | 1 a day |
+| Loading the list of trains | 1 a day, or 2 if the full list fails |
 | Opening a train for the first time that day | 2 |
 | Showing the map of all trains | 1 every 5 minutes |
+| Opening All India | 1 for cancellations, at most every 30 minutes, besides the map of all trains |
+| Replaying the last 24 hours | None. It uses the maps already fetched |
+| "Check price" for one class | 1, then none for that journey for a day |
 | Following a train within 10 minutes of a station | 1 every 2 minutes |
 | Following a train between stations | 1 every 5 minutes |
 | Following a train more than 30 minutes from a station | 1 every 10 minutes |
@@ -21,6 +24,7 @@ The free plan has 500 requests a month and is for non-commercial use only.
 - The map and an open train stop using requests while the page is in the background. **Saved trips don't:** they are
   followed from 3 hours before boarding until the destination, for as long as the backend runs. A five-hour journey takes
   roughly 80 requests.
+- **All India keeps the map of all trains going**, so an hour with it open takes 12 requests.
 - The day's train list and timetables are kept in memory, so restarting the backend loads them again.
 
 Use demo trains while working on screens, and real ones only to check real behaviour.
@@ -47,6 +51,8 @@ RailRadar's documentation leaves these open. If something looks wrong, start her
 - **Map of all trains:** it uses a feed RailRadar calls "legacy", which could be withdrawn. The meaning of its minute fields is
   assumed in `RailRadarTrainDataProvider.toMapTrain`. If trains sit at stations instead of moving between them, look there.
   Without the feed, search and single trains still work.
+- **All India:** the list of trains, cancellations and prices follow RailRadar's documentation, but haven't been tried with a real
+  key yet. If the full list of trains fails, the app falls back to numbers and names.
 - **Platforms:** it isn't stated whether they are expected or confirmed, so the app always says to check the station boards.
 
 ## Adding another data source
